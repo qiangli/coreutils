@@ -35,7 +35,7 @@ require (
 	github.com/ebitengine/purego v0.10.1
 	github.com/mattn/go-runewidth v0.0.23
 	github.com/opencontainers/selinux v1.13.1
-	github.com/qiangli/bash v0.0.0-20261122134408-5c52281f7136
+	github.com/qiangli/bash v0.0.0-20261201012621-1e0f072dcd43
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
 	github.com/shirou/gopsutil/v4 v4.26.5
