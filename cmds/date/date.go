@@ -35,6 +35,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/qiangli/coreutils/cmds/internal/reldate"
 	"github.com/qiangli/coreutils/cmds/internal/tzenv"
 	sharedlocale "github.com/qiangli/coreutils/pkg/locale"
 	"github.com/qiangli/coreutils/tool"
@@ -151,9 +152,9 @@ func runWithClock(rc *tool.RunContext, args []string, now func() time.Time, setC
 		}
 		status := 0
 		for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
-			t, err := parseDateString(line, loc)
+			t, err := parseDateString(line, now().In(loc))
 			if err != nil {
-				fmt.Fprintf(rc.Err, "date: invalid date %q (supported: RFC 3339, @EPOCH, \"YYYY-MM-DD [HH:MM[:SS]]\")\n", line)
+				fmt.Fprintf(rc.Err, "date: invalid date %q (supported: RFC 3339, @EPOCH, \"YYYY-MM-DD [HH:MM[:SS]]\", relative items such as \"6 hours ago\", \"yesterday\", \"+2 days\")\n", line)
 				status = 1
 				continue
 			}
@@ -178,9 +179,9 @@ func runWithClock(rc *tool.RunContext, args []string, now func() time.Time, setC
 		t = fi.ModTime()
 	case *dstr != "":
 		var err error
-		t, err = parseDateString(*dstr, loc)
+		t, err = parseDateString(*dstr, now().In(loc))
 		if err != nil {
-			fmt.Fprintf(rc.Err, "date: invalid date %q (supported: RFC 3339, @EPOCH, \"YYYY-MM-DD [HH:MM[:SS]]\")\n", *dstr)
+			fmt.Fprintf(rc.Err, "date: invalid date %q (supported: RFC 3339, @EPOCH, \"YYYY-MM-DD [HH:MM[:SS]]\", relative items such as \"6 hours ago\", \"yesterday\", \"+2 days\")\n", *dstr)
 			return 1
 		}
 	}
@@ -346,9 +347,11 @@ func rfc3339Format(rc *tool.RunContext, spec string) (string, int) {
 }
 
 // parseDateString accepts the documented -d subset: @EPOCH (integer or
-// fractional seconds), RFC 3339, and zone-less calendar forms
-// interpreted in loc.
-func parseDateString(s string, loc *time.Location) (time.Time, error) {
+// fractional seconds), RFC 3339, zone-less calendar forms interpreted in
+// now's location, and GNU relative items ("6 hours ago", "yesterday",
+// "+2 days") counted from now.
+func parseDateString(s string, now time.Time) (time.Time, error) {
+	loc := now.Location()
 	s = strings.TrimSpace(s)
 	if rest, ok := strings.CutPrefix(s, "@"); ok {
 		secs, frac, _ := strings.Cut(rest, ".")
@@ -387,6 +390,9 @@ func parseDateString(s string, loc *time.Location) (time.Time, error) {
 		if t, err := time.ParseInLocation(layout, s, loc); err == nil {
 			return t, nil
 		}
+	}
+	if t, err := reldate.Parse(s, now); err == nil {
+		return t, nil
 	}
 	return time.Time{}, fmt.Errorf("unparsed date %q", s)
 }
