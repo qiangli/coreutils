@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	osuser "os/user"
 	"reflect"
@@ -788,4 +789,26 @@ func summarizePIDs(ps []process) string {
 		ids = append(ids, fmt.Sprint(p.pid))
 	}
 	return "[" + strings.Join(ids, ",") + "]"
+}
+
+type psClosedPipe struct{}
+
+func (psClosedPipe) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+// ps -ax | head: the reader exits early. Like cat, ps ends quietly unless the
+// shell ignores SIGPIPE, in which case the write error is reported.
+func TestPSClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	ps := []process{{pid: 1, sid: 1, euid: 2, tty: "?", command: "init", args: "init", argvKnown: true}}
+	for _, ignored := range []bool{false, true} {
+		var errOut bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Env: []string{"LC_ALL=C"}, SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{Out: psClosedPipe{}, Err: &errOut}}
+		code := runWithSource(rc, []string{"-ax"}, fakeProcessSource{ps: ps, uid: 2, tty: "?"}, time.Now)
+		if !ignored && (code != 0 || errOut.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errOut.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errOut.String(), "ps: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errOut.String())
+		}
+	}
 }

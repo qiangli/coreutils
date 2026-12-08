@@ -206,6 +206,10 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 	sort.Slice(procs, func(i, j int) bool { return procs[i].pid < procs[j].pid })
 	if *jsonOut {
 		if err := writeProcessGraph(rc.Out, procs); err != nil {
+			if tool.IsClosedPipeError(err) && !rc.SIGPIPEIgnored {
+				// A reader such as head exited early: end quietly, as cat does.
+				return 0
+			}
 			fmt.Fprintf(rc.Err, "ps: write error: %v\n", err)
 			return 1
 		}
@@ -213,6 +217,10 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 	}
 	render := renderContext{now: now(), tf: tf, loc: tzenv.Location(rc.Env), multibyte: utf8Locale(locale.Resolve(rc.Env, locale.CType))}
 	if err := printTableWithContext(rc, procs, o.format, render, displayColumns(rc)); err != nil {
+		if tool.IsClosedPipeError(err) && !rc.SIGPIPEIgnored {
+			// A reader such as head exited early: end quietly, as cat does.
+			return 0
+		}
 		fmt.Fprintf(rc.Err, "ps: write error: %v\n", err)
 		return 1
 	}
