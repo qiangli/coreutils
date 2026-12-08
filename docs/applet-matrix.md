@@ -103,7 +103,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `logger` | `cmds/logger` | — | POSIX/Unix utility | no | yes | 3 | 32 |
 | `logname` | `cmds/logname` | — | GNU Coreutils | yes | yes | 2 | 10 |
 | `lp` | `cmds/lp` | — | POSIX/Unix utility | no | yes | 2 | 18 |
-| `ls` | `cmds/ls` | — | GNU Coreutils | yes | yes | 6 | 71 |
+| `ls` | `cmds/ls` | — | GNU Coreutils | yes | yes | 6 | 72 |
 | `m4` | `cmds/m4` | — | POSIX/Unix utility | no | yes | 2 | 39 |
 | `mail` | `cmds/mailx` | mailx | Bashy/other extension | no | no | 4 | 37 |
 | `mailx` | `cmds/mailx` | — | POSIX/Unix utility | no | yes | 4 | 37 |
@@ -135,7 +135,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `pr` | `cmds/pr` | — | GNU Coreutils | yes | yes | 1 | 58 |
 | `printenv` | `cmds/printenv` | — | GNU Coreutils | yes | no | 1 | 4 |
 | `printf` | `cmds/printf` | — | GNU Coreutils | yes | yes | 3 | 23 |
-| `ps` | `cmds/ps` | — | POSIX/Unix utility | no | yes | 6 | 34 |
+| `ps` | `cmds/ps` | — | POSIX/Unix utility | no | yes | 6 | 35 |
 | `ptx` | `cmds/ptx` | — | GNU Coreutils | yes | no | 1 | 14 |
 | `pwd` | `cmds/pwd` | — | GNU Coreutils | yes | yes | 2 | 12 |
 | `readlink` | `cmds/readlink` | — | GNU Coreutils | yes | no | 1 | 8 |
