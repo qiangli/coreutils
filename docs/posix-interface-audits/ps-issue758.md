@@ -47,7 +47,7 @@ approximation.
 | Synopsis and operands | No operands. Empty required option-arguments and unexpected operands diagnose with status 2 before enumeration. |
 | Selection | `-A`, `-a`, `-d`, `-e`, `-g`, `-G`, `-p`, `-t`, `-u`, and `-U` have end-to-end evidence. Criteria combine by inclusive OR; any selection option suppresses the default same-effective-UID and same-controlling-terminal rule. `-g` selects session IDs, not process groups. |
 | Non-selection options | `-f`, `-l`, `-n`, and `-o` do not change selection. `-n` designates a namelist but is observably a no-op because Linux procfs uses none. Repeated `-o` values preserve command-line field order. |
-| `-x` | Not present in the official 2016 Issue 7 synopsis or option list. It remains rejected; accepting it would be an extension, not POSIX closure. |
+| `-x` | Not present in the official 2016 Issue 7 synopsis or option list. Accepted since 2026-12-08 as a documented extension with the BSD/procps meaning (macOS ps(1), procps ps(1)): also select processes without a controlling terminal; `-ax` selects every process, `-x` alone the invoker's own processes on any terminal or none. It has no long form. Invocations without `-x` are unchanged, so it is not POSIX closure evidence. |
 | Standard layouts | XSI default, full, long, and combined full-long headings/order are pinned. Full output uses arguments, brackets an unavailable argument vector, and all standard layouts mark zombies defunct. |
 | `-o` fields | All required POSIX names and default headers are pinned: `ruser`, `user`, `rgroup`, `group`, `pid`, `ppid`, `pgid`, `pcpu`, `vsz`, `nice`, `etime`, `time`, `tty`, `comm`, and `args`. Field order, blank/comma separators, header overrides containing blanks, null headers, and the all-null no-header rule are covered. |
 | Identities | User/group names are resolved for selectors and textual fields; numeric selectors bypass name lookup. Failed or empty textual lookups fall back to decimal IDs. Explicit `uid`/`gid` and the extra long-layout fields are documented implementation extensions. |
@@ -58,6 +58,8 @@ approximation.
 | Diagnostics/status | Syntax errors return 2; locale, provider, enumeration, and output failures return 1; success returns 0. Standard error is diagnostic-only. SIGTTIN retains its default job-control disposition. |
 
 ## Extensions and Residuals
+
+- macOS: processes come from the kernel kinfo_proc table (sysctl `kern.proc.all`) and argv from `kern.procargs2`, without cgo. CPU time, `vsz` and `wchan` are not available there and print `-`. The `command` format name is accepted as the BSD/procps spelling of `args`.
 
 - Long option aliases, `--help`, `--version`, and the extra `f`, `s`, `uid`,
   `gid`, `c`, `pri`, `addr`, `sz`, `wchan`, and `start` format names are Bashy

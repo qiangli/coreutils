@@ -30,16 +30,20 @@ import (
 var cmd = &tool.Tool{
 	Name:     "ps",
 	Synopsis: "Report process status.",
-	Usage:    "ps [-aA] [-defl] [-g grouplist] [-G grouplist] [-n namelist] [-o format]... [-p proclist] [-t termlist] [-u userlist] [-U userlist] [--json]",
+	Usage:    "ps [-aA] [-defl] [-g grouplist] [-G grouplist] [-n namelist] [-o format]... [-p proclist] [-t termlist] [-u userlist] [-U userlist] [-x] [--json]",
 }
 
 type options struct {
 	all, withTerminals, descendants, full, long bool
-	pids, sids, gids, eusers, rusers            map[int]bool
-	ttys                                        map[string]bool
-	format                                      []column
-	invokerUID                                  int
-	invokerTTY                                  string
+	// noTTYToo is the BSD/procps -x extension: also select processes with no
+	// controlling terminal. -ax selects every process; -x alone, the
+	// invoker's own processes on any terminal or none.
+	noTTYToo                         bool
+	pids, sids, gids, eusers, rusers map[int]bool
+	ttys                             map[string]bool
+	format                           []column
+	invokerUID                       int
+	invokerTTY                       string
 }
 
 type process struct {
@@ -130,6 +134,7 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 	ttys := fs.StringSliceP("tty", "t", nil, "select processes by terminal LIST")
 	eusers := fs.StringSliceP("user", "u", nil, "select by effective user LIST")
 	rusers := fs.StringSliceP("User", "U", nil, "select by real user LIST")
+	args, noTTY := scanNoTTY(args)
 	operands, code := tool.Parse(rc, cmd, fs, args)
 	if code >= 0 {
 		return code
@@ -160,7 +165,7 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 		return 1
 	}
 	uid, tty := source.identity()
-	o := options{all: *allA || *alle, withTerminals: *alla, descendants: *desc, full: *full, long: *long,
+	o := options{all: *allA || *alle, withTerminals: *alla, descendants: *desc, full: *full, long: *long, noTTYToo: noTTY,
 		invokerUID: uid, invokerTTY: tty}
 	// err is reused below for all independently validated option lists.
 	if o.pids, err = numberSet(*pids, nil); err != nil {
@@ -215,9 +220,12 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 }
 
 func selected(p process, o options) bool {
-	explicit := o.all || o.withTerminals || o.descendants ||
+	explicit := o.all || o.withTerminals || o.descendants || o.noTTYToo ||
 		len(o.pids)+len(o.sids)+len(o.gids)+len(o.eusers)+len(o.rusers)+len(o.ttys) > 0
-	if o.all {
+	if o.all || (o.noTTYToo && o.withTerminals) {
+		return true
+	}
+	if o.noTTYToo && (o.invokerUID < 0 || p.euid == o.invokerUID) {
 		return true
 	}
 	if o.withTerminals && p.pid != p.sid && p.tty != "" && p.tty != "?" {
@@ -273,6 +281,10 @@ func parseFormat(specs []string, o options) ([]column, error) {
 				}
 				name, header, override := strings.Cut(item, "=")
 				name = strings.ToLower(name)
+				if name == "command" {
+					// BSD and procps spell args "command"; same column.
+					name = "args"
+				}
 				if !knownColumn(name) {
 					return nil, fmt.Errorf("unknown output format %q", name)
 				}
@@ -734,4 +746,52 @@ func writeLimited(out io.Writer, data []byte, columns int, multibyte bool) error
 func usage(rc *tool.RunContext, msg string) int {
 	fmt.Fprintf(rc.Err, "ps: %s\nUsage: %s\n", msg, cmd.Usage)
 	return 2
+}
+
+// scanNoTTY removes the BSD/procps -x extension from short-option clusters
+// (-x, -ax, -axo FORMAT) before pflag parses them; -x has no long form, and
+// coreutils never invents one. Option arguments are left untouched: after an
+// option that takes a value, the rest of the cluster (or the next argument)
+// is that value.
+func scanNoTTY(args []string) ([]string, bool) {
+	const valued = "gGnoptuU"
+	out := make([]string, 0, len(args))
+	found := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			out = append(out, args[i:]...)
+			break
+		}
+		if len(a) < 2 || a[0] != '-' || a[1] == '-' {
+			out = append(out, a)
+			continue
+		}
+		kept := []byte{'-'}
+		takesNext := false
+		for j := 1; j < len(a); j++ {
+			c := a[j]
+			if c == 'x' {
+				found = true
+				continue
+			}
+			kept = append(kept, c)
+			if strings.IndexByte(valued, c) >= 0 {
+				if j == len(a)-1 {
+					takesNext = true
+				} else {
+					kept = append(kept, a[j+1:]...)
+				}
+				break
+			}
+		}
+		if len(kept) > 1 {
+			out = append(out, string(kept))
+		}
+		if takesNext && i+1 < len(args) {
+			i++
+			out = append(out, args[i])
+		}
+	}
+	return out, found
 }

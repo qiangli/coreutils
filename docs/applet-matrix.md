@@ -64,7 +64,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `csplit` | `cmds/csplit` | — | GNU Coreutils | yes | yes | 1 | 25 |
 | `ctags` | `cmds/posixproviders` | — | POSIX external provider | no | yes | 4 | 27 |
 | `cut` | `cmds/cut` | — | GNU Coreutils | yes | yes | 4 | 24 |
-| `date` | `cmds/date` | — | GNU Coreutils | yes | yes | 2 | 18 |
+| `date` | `cmds/date` | — | GNU Coreutils | yes | yes | 3 | 22 |
 | `dd` | `cmds/dd` | — | GNU Coreutils | yes | yes | 6 | 80 |
 | `df` | `cmds/df` | — | GNU Coreutils | yes | yes | 2 | 32 |
 | `diff` | `cmds/diff` | — | POSIX/Unix utility | no | yes | 5 | 46 |
@@ -135,7 +135,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `pr` | `cmds/pr` | — | GNU Coreutils | yes | yes | 1 | 58 |
 | `printenv` | `cmds/printenv` | — | GNU Coreutils | yes | no | 1 | 4 |
 | `printf` | `cmds/printf` | — | GNU Coreutils | yes | yes | 3 | 23 |
-| `ps` | `cmds/ps` | — | POSIX/Unix utility | no | yes | 5 | 32 |
+| `ps` | `cmds/ps` | — | POSIX/Unix utility | no | yes | 6 | 33 |
 | `ptx` | `cmds/ptx` | — | GNU Coreutils | yes | no | 1 | 14 |
 | `pwd` | `cmds/pwd` | — | GNU Coreutils | yes | yes | 2 | 12 |
 | `readlink` | `cmds/readlink` | — | GNU Coreutils | yes | no | 1 | 8 |

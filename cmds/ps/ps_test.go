@@ -164,12 +164,45 @@ func TestPSAllPOSIXSelectionOptionsEndToEnd(t *testing.T) {
 	}
 }
 
-func TestPSXIsNotAnIssue7Option(t *testing.T) {
-	var out, errOut bytes.Buffer
-	rc := &tool.RunContext{Ctx: context.Background(), Env: []string{"LC_ALL=C"}, Stdio: tool.Stdio{Out: &out, Err: &errOut}}
-	called := false
-	if code := runWithSource(rc, []string{"-x"}, fakeProcessSource{called: &called}, time.Now); code != 2 || called || !strings.Contains(errOut.String(), "unknown shorthand flag") {
-		t.Fatalf("-x=(code %d, called %v, stdout %q, stderr %q)", code, called, out.String(), errOut.String())
+// -x is the BSD/procps extension (macOS ps(1), procps ps(1)): it lifts the
+// "must have a terminal" restriction. It is not an Issue 7 option, so plain
+// POSIX invocations are unchanged; -x only widens a selection.
+func TestPSXExtensionSelectsProcessesWithoutTerminal(t *testing.T) {
+	ps := []process{
+		{pid: 10, sid: 10, euid: 2, tty: "/dev/tty1", command: "own-tty", args: "own-tty", argvKnown: true},
+		{pid: 20, sid: 20, euid: 2, tty: "?", command: "own-daemon", args: "own-daemon", argvKnown: true},
+		{pid: 30, sid: 30, euid: 3, tty: "?", command: "other-daemon", args: "other-daemon", argvKnown: true},
+		{pid: 40, sid: 1, euid: 3, tty: "/dev/tty2", command: "other-tty", args: "other-tty", argvKnown: true},
+	}
+	run := func(args ...string) (int, string, string) {
+		var out, errOut bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Env: []string{"LC_ALL=C"}, Stdio: tool.Stdio{Out: &out, Err: &errOut}}
+		code := runWithSource(rc, args, fakeProcessSource{ps: ps, uid: 2, tty: "/dev/tty1"}, time.Now)
+		return code, strings.Join(strings.Fields(out.String()), " "), errOut.String()
+	}
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-o", "pid"}, "PID 10"},
+		{[]string{"-x", "-o", "pid"}, "PID 10 20"},
+		{[]string{"-ax", "-o", "pid"}, "PID 10 20 30 40"},
+		{[]string{"-axo", "pid"}, "PID 10 20 30 40"},
+		{[]string{"-axo", "pid,command"}, "PID COMMAND 10 own-tty 20 own-daemon 30 other-daemon 40 other-tty"},
+		{[]string{"-xp", "30", "-o", "pid"}, "PID 10 20 30"},
+		{[]string{"-x", "-o", "pid=x"}, "x 10 20"},
+		{[]string{"-ox", "-A"}, ""},
+	} {
+		code, out, errOut := run(tt.args...)
+		if tt.want == "" {
+			if code != 2 || !strings.Contains(errOut, `unknown output format "x"`) {
+				t.Errorf("%q: an option value is not -x: code=%d stderr=%q", tt.args, code, errOut)
+			}
+			continue
+		}
+		if code != 0 || out != tt.want {
+			t.Errorf("%q => code=%d stdout=%q stderr=%q, want %q", tt.args, code, out, errOut, tt.want)
+		}
 	}
 }
 
