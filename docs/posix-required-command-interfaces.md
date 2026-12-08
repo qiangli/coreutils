@@ -43,12 +43,10 @@ source-token audit; finding a token is never proof of runtime behavior.
 
 Evidence is lane-specific. Go references stay in `cmds/<command>`; provider
 references name a command-specific test in `cmds/posixproviders`; shell semantic
-references normally use `sh:<path>#<TestID>` against the sibling sh repository.
-The sole approved exception is the process-level Bashy sh-entrypoint contract,
-recorded as `bashy:<path>#<TestID>` on the `sh` row because it proves behavior
-that exists only at the selected executable boundary. Shell
-routing references separately use `bashy:<approved-path>#<TestID>` against the
-sibling bashy repository and are legal only for shell-selected rows. Future verified
+references use `sh:<path>#<TestID>` against the sibling sh repository.
+Shell routing references use `bashsharp:<approved-path>#<TestID>` against the
+sibling BashSharp repository and are legal only for shell-selected rows.
+This lane includes the process-level `sh` entrypoint contract. Future verified
 shell rows will require both lanes: routing evidence can never substitute for semantic
 evidence, and a missing cross-repository reference fails closed.
 
@@ -106,7 +104,7 @@ alias [alias-name[=string]...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestAliasIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteAlias`; provider=`-`; clauses=`XCU:alias:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestAliasIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteAlias`; provider=`-`; clauses=`XCU:alias:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -473,7 +471,7 @@ bc [-l] [file...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_jobcontrol_interface_test.go#TestBgIssue7SyntheticState;sh:interp/jobcontrol_issue7_unix_test.go#TestBgIssue7SendsContinueToRealProcessGroup`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteBg`; provider=`-`; clauses=`XCU:bg:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_jobcontrol_interface_test.go#TestBgIssue7SyntheticState;sh:interp/jobcontrol_issue7_unix_test.go#TestBgIssue7SendsContinueToRealProcessGroup`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteBg`; provider=`-`; clauses=`XCU:bg:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -574,7 +572,7 @@ cd -
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestCdIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteCd`; provider=`-`; clauses=`XCU:cd:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestCdIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteCd`; provider=`-`; clauses=`XCU:cd:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -927,7 +925,7 @@ command [-p][-v|-V] command_name
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestCommandIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteCommand`; provider=`-`; clauses=`XCU:command:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestCommandIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteCommand`; provider=`-`; clauses=`XCU:command:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -1534,7 +1532,7 @@ echo [string...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestEchoIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteEcho`; provider=`-`; clauses=`XCU:echo:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestEchoIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteEcho`; provider=`-`; clauses=`XCU:echo:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -1834,7 +1832,7 @@ false
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestFalseIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteFalse`; provider=`-`; clauses=`XCU:false:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestFalseIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteFalse`; provider=`-`; clauses=`XCU:false:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -1886,7 +1884,7 @@ fc -s [old=new] [first]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/history_test.go#TestFcIssue7FormValidation;sh:interp/history_test.go#TestFcIssue7FirstSubstitutionAndMultilineListing`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteFc`; provider=`-`; clauses=`XCU:fc:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/history_test.go#TestFcIssue7FormValidation;sh:interp/history_test.go#TestFcIssue7FirstSubstitutionAndMultilineListing`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteFc`; provider=`-`; clauses=`XCU:fc:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -1936,7 +1934,7 @@ fc -s [old=new] [first]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_jobcontrol_interface_test.go#TestFgIssue7ParserAndCompletedStatus;sh:interp/jobcontrol_issue7_unix_test.go#TestFgIssue7OwnsTerminalReadsWaitsAndRestores`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteFg`; provider=`-`; clauses=`XCU:fg:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_jobcontrol_interface_test.go#TestFgIssue7ParserAndCompletedStatus;sh:interp/jobcontrol_issue7_unix_test.go#TestFgIssue7OwnsTerminalReadsWaitsAndRestores`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteFg`; provider=`-`; clauses=`XCU:fg:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -2188,7 +2186,7 @@ getopts optstring name [arg...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestGetoptsIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteGetopts`; provider=`-`; clauses=`XCU:getopts:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestGetoptsIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteGetopts`; provider=`-`; clauses=`XCU:getopts:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -2291,7 +2289,7 @@ hash -r
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestHashIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteHash`; provider=`-`; clauses=`XCU:hash:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestHashIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteHash`; provider=`-`; clauses=`XCU:hash:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -2497,7 +2495,7 @@ id -u [-nr] [user]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_jobcontrol_interface_test.go#TestJobsIssue7ParserAndFormatting`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteJobs`; provider=`-`; clauses=`XCU:jobs:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_jobcontrol_interface_test.go#TestJobsIssue7ParserAndFormatting`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteJobs`; provider=`-`; clauses=`XCU:jobs:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -2600,7 +2598,7 @@ kill [-signal_number] pid...
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestKillIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteKill`; provider=`-`; clauses=`XCU:kill:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestKillIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteKill`; provider=`-`; clauses=`XCU:kill:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -3962,7 +3960,7 @@ printf format [argument...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestPrintfIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRoutePrintf`; provider=`-`; clauses=`XCU:printf:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestPrintfIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRoutePrintf`; provider=`-`; clauses=`XCU:printf:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -3988,7 +3986,7 @@ printf format [argument...]
 
 **Operands:** `none`. No operands are accepted. Selection options are combined by inclusive OR and suppress the default same-effective-user/same-terminal selection; -f, -l, -n, and -o do not alter selection. Empty mandatory option-arguments are diagnosed.
 
-**Special tokens:** The XSI terminal selector accepts both a tty device filename and the identifier after its tty prefix. -n is accepted as an alternate namelist designation, but the Linux procfs provider does not consult a kernel namelist. -x is not an Issue 7 option and is rejected.
+**Special tokens:** The XSI terminal selector accepts both a tty device filename and the identifier after its tty prefix. -n is accepted as an alternate namelist designation, but the Linux procfs provider does not consult a kernel namelist. -x is accepted as a BSD/procps extension outside Issue 7.
 
 **Standard input:** Not used.
 
@@ -3998,7 +3996,7 @@ printf format [argument...]
 
 **Standard error:** Used only for usage, locale, process-provider, and output-error diagnostic messages.
 
-**Effects:** `On Linux, reads a live procfs snapshot including stat field 22 start time, AT_CLKTCK, boot time, status identities, terminal number, CPU, memory, and wait-channel data; disappearing or unavailable data remains absent rather than fabricated. Other platforms fail explicitly because exact selection data is unavailable. No process is modified.`.
+**Effects:** `On Linux, reads a live procfs snapshot including stat field 22 start time, AT_CLKTCK, boot time, status identities, terminal number, CPU, memory, and wait-channel data; disappearing or unavailable data remains absent rather than fabricated. On macOS, reads process metadata and arguments via sysctl and leaves unavailable CPU time, virtual size, and wait-channel data unset. Other platforms fail explicitly because exact selection data is unavailable. No process is modified.`.
 
 **Exit status:** 0 on successful completion; greater than 0 for syntax, locale, process-provider, or output errors (usage errors use 2).
 
@@ -4012,7 +4010,7 @@ printf format [argument...]
 
 **Conservative source-token audit:** tokens found for all declared options and argument forms; behavioral evidence still required; source `cmds/ps`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`cmds/ps/ps_test.go#TestPSAllPOSIXSelectionOptionsEndToEnd;cmds/ps/ps_test.go#TestPSXIsNotAnIssue7Option;cmds/ps/ps_test.go#TestPSPOSIXListSeparatorsAndFormatHeaders;cmds/ps/ps_test.go#TestPSRejectsEmptyMandatoryOptionArgumentsAndOperands;cmds/ps/ps_test.go#TestPSIdentityLookupAndNumericFallback;cmds/ps/ps_test.go#TestPSHermeticEnumeratorSelectionOrderingAndFields;cmds/ps/ps_test.go#TestPSXSIStandardDefaultLayouts;cmds/ps/ps_test.go#TestPSPOSIXRequiredFormatNamesAndHeaders;cmds/ps/ps_test.go#TestPSTerminalFormatMatchesWhoAndWchanDistinguishesRunning;cmds/ps/ps_test.go#TestPSEnvironmentIsInvocationLocal;cmds/ps/ps_test.go#TestPSEnrichLinuxProcFixture;cmds/ps/ps_test.go#TestPSLinuxTimingUnavailableDoesNotInventValues;cmds/ps/process_linux_test.go#TestPSTTYNameDecodesLinuxDevptsMajorRange;cmds/ps/process_linux_test.go#TestPSEnrichLinuxCmdlinePreservesArgvZeroAndEmptyArguments;cmds/ps/process_linux_test.go#TestPSLinuxTimingRejectsOverflowAndEmptyWchan;cmds/ps/ps_test.go#TestPSLiveLinuxEnumeratorOwnProcess;cmds/ps/ps_sigttin_unix_test.go#TestPSUsesLiveOutputTerminalWidthWhenColumnsUnset;cmds/ps/ps_sigttin_unix_test.go#TestPSRetainsDefaultSIGTTINDisposition`; shell semantic=`-`; shell routing=`-`; provider=`-`; clauses=`XCU:ps:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`cmds/ps/ps_test.go#TestPSAllPOSIXSelectionOptionsEndToEnd;cmds/ps/ps_test.go#TestPSXExtensionSelectsProcessesWithoutTerminal;cmds/ps/ps_test.go#TestPSPOSIXListSeparatorsAndFormatHeaders;cmds/ps/ps_test.go#TestPSRejectsEmptyMandatoryOptionArgumentsAndOperands;cmds/ps/ps_test.go#TestPSIdentityLookupAndNumericFallback;cmds/ps/ps_test.go#TestPSHermeticEnumeratorSelectionOrderingAndFields;cmds/ps/ps_test.go#TestPSXSIStandardDefaultLayouts;cmds/ps/ps_test.go#TestPSPOSIXRequiredFormatNamesAndHeaders;cmds/ps/ps_test.go#TestPSTerminalFormatMatchesWhoAndWchanDistinguishesRunning;cmds/ps/ps_test.go#TestPSEnvironmentIsInvocationLocal;cmds/ps/ps_test.go#TestPSEnrichLinuxProcFixture;cmds/ps/ps_test.go#TestPSLinuxTimingUnavailableDoesNotInventValues;cmds/ps/process_linux_test.go#TestPSTTYNameDecodesLinuxDevptsMajorRange;cmds/ps/process_linux_test.go#TestPSEnrichLinuxCmdlinePreservesArgvZeroAndEmptyArguments;cmds/ps/process_linux_test.go#TestPSLinuxTimingRejectsOverflowAndEmptyWchan;cmds/ps/ps_test.go#TestPSLiveLinuxEnumeratorOwnProcess;cmds/ps/ps_sigttin_unix_test.go#TestPSUsesLiveOutputTerminalWidthWhenColumnsUnset;cmds/ps/ps_sigttin_unix_test.go#TestPSRetainsDefaultSIGTTINDisposition`; shell semantic=`-`; shell routing=`-`; provider=`-`; clauses=`XCU:ps:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -4062,7 +4060,7 @@ pwd [-L|-P]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestPwdIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRoutePwd`; provider=`-`; clauses=`XCU:pwd:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestPwdIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRoutePwd`; provider=`-`; clauses=`XCU:pwd:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -4112,7 +4110,7 @@ read [-r] var...
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestReadIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteRead`; provider=`-`; clauses=`XCU:read:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestReadIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteRead`; provider=`-`; clauses=`XCU:read:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -4367,7 +4365,7 @@ sh -s [-abCefhimnuvx] [-o option]... [+abCefhimnuvx] [+o option]... [argument...
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/interp_test.go#TestRunnerPosixStdinArgv0;sh:interp/startup_env_test.go#TestPosixStartupExportAttributes;sh:interp/strictposix_test.go#TestStrictPosixPropagation`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteSh;bashy:internal/cli/main_test.go#TestStrictPosixEngagedByArgv0Sh;bashy:internal/cli/profile_b_sh_entrypoint_unix_test.go#TestProfileBShUtilityEntrypointContract`; provider=`-`; clauses=`XCU:sh:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/interp_test.go#TestRunnerPosixStdinArgv0;sh:interp/startup_env_test.go#TestPosixStartupExportAttributes;sh:interp/strictposix_test.go#TestStrictPosixPropagation`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteSh;bashsharp:cli/main_test.go#TestStrictPosixEngagedByArgv0Sh;bashsharp:cli/profile_b_sh_entrypoint_unix_test.go#TestProfileBShUtilityEntrypointContract`; provider=`-`; clauses=`XCU:sh:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -4922,7 +4920,7 @@ test [expression]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestTestIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteTest`; provider=`-`; clauses=`XCU:test:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestTestIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteTest`; provider=`-`; clauses=`XCU:test:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -4972,7 +4970,7 @@ time [-p] utility [argument...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/time_issue7_test.go#TestTimeIssue7CommandInterface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteTime`; provider=`-`; clauses=`XCU:time:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/time_issue7_test.go#TestTimeIssue7CommandInterface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteTime`; provider=`-`; clauses=`XCU:time:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -5175,7 +5173,7 @@ true
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestTrueIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteTrue`; provider=`-`; clauses=`XCU:true:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestTrueIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteTrue`; provider=`-`; clauses=`XCU:true:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -5325,7 +5323,7 @@ umask [-S] [mask]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestUmaskIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteUmask`; provider=`-`; clauses=`XCU:umask:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestUmaskIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteUmask`; provider=`-`; clauses=`XCU:umask:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -5376,7 +5374,7 @@ unalias -a
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestUnaliasIssue7Interface`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteUnalias`; provider=`-`; clauses=`XCU:unalias:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestUnaliasIssue7Interface`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteUnalias`; provider=`-`; clauses=`XCU:unalias:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 
@@ -5726,7 +5724,7 @@ wait [pid...]
 
 **Conservative source-token audit:** not applicable to a Go-selected parser; source `-`. This audit is not proof of behavior.
 
-**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestWaitIssue7Interface;sh:interp/issue7_command_interface_test.go#TestWaitIssue7CompletedStatusIsRetainedUntilRequested;sh:interp/issue7_command_interface_test.go#TestWaitIssue7ZeroOperandsBlocksUntilAllJobsComplete`; shell routing=`bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteWait`; provider=`-`; clauses=`XCU:wait:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
+**Evidence lanes:** Go=`-`; shell semantic=`sh:interp/issue7_command_interface_test.go#TestWaitIssue7Interface;sh:interp/issue7_command_interface_test.go#TestWaitIssue7CompletedStatusIsRetainedUntilRequested;sh:interp/issue7_command_interface_test.go#TestWaitIssue7ZeroOperandsBlocksUntilAllJobsComplete`; shell routing=`bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteWait`; provider=`-`; clauses=`XCU:wait:SYNOPSIS,OPTIONS,OPERANDS,ENVIRONMENT_VARIABLES,STDIN,INPUT_FILES,STDOUT,STDERR,OUTPUT_FILES,EXIT_STATUS,CONSEQUENCES_OF_ERRORS`.
 
 **Integration/full-profile evidence:** `-`.
 

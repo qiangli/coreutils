@@ -31,9 +31,9 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.repo = self.tmp / "coreutils"
         self.sh_repo = self.tmp / "sh"
-        self.bashy_repo = self.tmp / "bashy"
+        self.bashsharp_repo = self.tmp / "bashsharp"
         self.state = self.tmp / "state"
-        for root in (self.repo, self.sh_repo, self.bashy_repo):
+        for root in (self.repo, self.sh_repo, self.bashsharp_repo):
             (root / "docs").mkdir(parents=True)
         self.manifest = self.repo / "docs" / "posix-required-command-interfaces.tsv"
         self.bin = self.tmp / "bin"
@@ -45,7 +45,7 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
             {
                 "PATH": str(self.bin) + os.pathsep + self.env.get("PATH", ""),
                 "POSIX_SH_EVIDENCE_ROOT": str(self.sh_repo),
-                "POSIX_BASHY_EVIDENCE_ROOT": str(self.bashy_repo),
+                "POSIX_BASHSHARP_EVIDENCE_ROOT": str(self.bashsharp_repo),
                 "RUNNER_LOG": str(self.log),
             }
         )
@@ -198,9 +198,9 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
             ["test", "-count=1", "-json", "-run", "^(?:TestAtOne|TestAtTwo)$", "./cmds/at"],
         )
 
-    def test_owner_routing_uses_shell_and_bashy_roots(self) -> None:
+    def test_owner_routing_uses_shell_and_bashsharp_roots(self) -> None:
         self.add_test(self.sh_repo, "interp/issue7_test.go", "TestEchoIssue7Interface")
-        self.add_test(self.bashy_repo, "internal/cli/profile_b_test.go", "TestProfileBRouteEcho")
+        self.add_test(self.bashsharp_repo, "cli/profile_b_test.go", "TestProfileBRouteEcho")
         self.add_test(self.repo, "cmds/at/at_test.go", "TestAtOne")
         self.write_manifest(
             [
@@ -213,7 +213,7 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
                     "command": "echo",
                     "effective_owner": "shell",
                     "shell_evidence": "sh:interp/issue7_test.go#TestEchoIssue7Interface",
-                    "shell_routing_evidence": "bashy:internal/cli/profile_b_test.go#TestProfileBRouteEcho",
+                    "shell_routing_evidence": "bashsharp:cli/profile_b_test.go#TestProfileBRouteEcho",
                 },
             ]
         )
@@ -221,7 +221,7 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             sorted(event["cwd"] for event in self.go_events()),
-            sorted([str(self.sh_repo.resolve()), str(self.bashy_repo.resolve())]),
+            sorted([str(self.sh_repo.resolve()), str(self.bashsharp_repo.resolve())]),
         )
 
     def test_dry_run_json_does_not_execute_or_write_ledger(self) -> None:
@@ -355,7 +355,7 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
                     "effective_owner": "shell",
                     "go_evidence": "cmds/at/at_test.go#TestAtOne",
                     "shell_evidence": "sh:interp/issue7_test.go#TestEchoIssue7Interface",
-                    "shell_routing_evidence": "bashy:internal/cli/profile_b_test.go#TestProfileBRouteEcho",
+                    "shell_routing_evidence": "bashsharp:cli/profile_b_test.go#TestProfileBRouteEcho",
                 }
             ]
         )
@@ -371,7 +371,7 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
                     "command": "echo",
                     "effective_owner": "shell",
                     "shell_evidence": "sh:interp/issue7_test.go#TestEchoIssue7Interface",
-                    "shell_routing_evidence": "bashy:internal/cli/profile_b_test.go#TestProfileBRouteEcho",
+                    "shell_routing_evidence": "bashsharp:cli/profile_b_test.go#TestProfileBRouteEcho",
                 }
             ]
         )
@@ -379,14 +379,14 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unavailable evidence root 'sh'", result.stderr)
 
-        self.add_test(self.bashy_repo, "interp/issue7_test.go", "TestEchoIssue7Interface")
+        self.add_test(self.bashsharp_repo, "interp/issue7_test.go", "TestEchoIssue7Interface")
         self.write_manifest(
             [
                 {
                     "command": "echo",
                     "effective_owner": "shell",
-                    "shell_evidence": "bashy:interp/issue7_test.go#TestEchoIssue7Interface",
-                    "shell_routing_evidence": "bashy:internal/cli/profile_b_test.go#TestProfileBRouteEcho",
+                    "shell_evidence": "bashsharp:interp/issue7_test.go#TestEchoIssue7Interface",
+                    "shell_routing_evidence": "bashsharp:cli/profile_b_test.go#TestProfileBRouteEcho",
                 }
             ]
         )
@@ -647,16 +647,16 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
 
     def test_state_rejected_under_each_root_and_symlink_alias(self) -> None:
         self.add_test(self.sh_repo, "interp/x_test.go", "TestX")
-        self.add_test(self.bashy_repo, "route/x_test.go", "TestRoute")
+        self.add_test(self.bashsharp_repo, "route/x_test.go", "TestRoute")
         self.write_manifest(
             [{
                 "command": "x",
                 "effective_owner": "shell",
                 "shell_evidence": "sh:interp/x_test.go#TestX",
-                "shell_routing_evidence": "bashy:route/x_test.go#TestRoute",
+                "shell_routing_evidence": "bashsharp:route/x_test.go#TestRoute",
             }]
         )
-        for root in (self.repo, self.sh_repo, self.bashy_repo):
+        for root in (self.repo, self.sh_repo, self.bashsharp_repo):
             with self.subTest(root=root.name):
                 self.state = root / "runner-state"
                 result = self.run_runner("x")
@@ -670,8 +670,8 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
         self.assertIn("outside every evidence root", result.stderr)
 
     def test_cross_lane_duplicate_is_rejected(self) -> None:
-        self.add_test(self.bashy_repo, "route/sh_test.go", "TestRoute")
-        ref = "bashy:route/sh_test.go#TestRoute"
+        self.add_test(self.bashsharp_repo, "route/sh_test.go", "TestRoute")
+        ref = "bashsharp:route/sh_test.go#TestRoute"
         self.write_manifest(
             [{
                 "command": "sh",
@@ -684,15 +684,15 @@ class PosixInterfaceRunnerTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("duplicate evidence reference(s) across lanes", result.stderr)
 
-    def test_sh_shell_evidence_cannot_use_bashy_root_without_duplicate(self) -> None:
-        self.add_test(self.bashy_repo, "route/sh_source_test.go", "TestShSource")
-        self.add_test(self.bashy_repo, "route/sh_routing_test.go", "TestShRouting")
+    def test_sh_shell_evidence_cannot_use_bashsharp_root_without_duplicate(self) -> None:
+        self.add_test(self.bashsharp_repo, "route/sh_source_test.go", "TestShSource")
+        self.add_test(self.bashsharp_repo, "route/sh_routing_test.go", "TestShRouting")
         self.write_manifest(
             [{
                 "command": "sh",
                 "effective_owner": "shell",
-                "shell_evidence": "bashy:route/sh_source_test.go#TestShSource",
-                "shell_routing_evidence": "bashy:route/sh_routing_test.go#TestShRouting",
+                "shell_evidence": "bashsharp:route/sh_source_test.go#TestShSource",
+                "shell_routing_evidence": "bashsharp:route/sh_routing_test.go#TestShRouting",
             }]
         )
         result = self.run_runner("sh")

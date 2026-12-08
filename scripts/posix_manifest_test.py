@@ -238,15 +238,15 @@ class ManifestValidationTest(unittest.TestCase):
         }
         expected = {
             command: (
-                "bashy:internal/cli/profile_b_routing_test.go"
+                "bashsharp:cli/profile_b_routing_test.go"
                 f"#TestProfileBRoute{suffix}"
             )
             for command, suffix in route_tests.items()
         }
         expected["sh"] = ";".join((
-            "bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteSh",
-            "bashy:internal/cli/main_test.go#TestStrictPosixEngagedByArgv0Sh",
-            "bashy:internal/cli/profile_b_sh_entrypoint_unix_test.go"
+            "bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteSh",
+            "bashsharp:cli/main_test.go#TestStrictPosixEngagedByArgv0Sh",
+            "bashsharp:cli/profile_b_sh_entrypoint_unix_test.go"
             "#TestProfileBShUtilityEntrypointContract",
         ))
         actual = {
@@ -264,7 +264,7 @@ class ManifestValidationTest(unittest.TestCase):
             self.changed(
                 "xargs",
                 shell_routing_evidence=(
-                    "bashy:internal/cli/posix_routing_test.go"
+                    "bashsharp:cli/posix_routing_test.go"
                     "#TestXargsShellRouting"
                 ),
             ),
@@ -275,7 +275,7 @@ class ManifestValidationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "coreutils"
             root.mkdir()
-            test_path = root.parent / "bashy/internal/cli/posix_routing_test.go"
+            test_path = root.parent / "bashsharp/cli/posix_routing_test.go"
             test_path.parent.mkdir(parents=True)
             test_path.write_text(
                 "package cli\n\n"
@@ -283,14 +283,14 @@ class ManifestValidationTest(unittest.TestCase):
                 "func TestEchoShellWinsOverGoApplet(t *testing.T) {}\n"
             )
             valid = (
-                "bashy:internal/cli/posix_routing_test.go"
+                "bashsharp:cli/posix_routing_test.go"
                 "#TestTrueShellWinsOverGoApplet"
             )
             self.assertTrue(manifest._shell_routing_evidence_ref("true", valid, root))
             self.assertFalse(
                 manifest._shell_routing_evidence_ref(
                     "true",
-                    "bashy:internal/cli/posix_routing_test.go#TestTrueAbsent",
+                    "bashsharp:cli/posix_routing_test.go#TestTrueAbsent",
                     root,
                 )
             )
@@ -299,7 +299,7 @@ class ManifestValidationTest(unittest.TestCase):
             ):
                 manifest._shell_routing_evidence_ref(
                     "true",
-                    "bashy:internal/cli/posix_routing_test.go"
+                    "bashsharp:cli/posix_routing_test.go"
                     "#TestEchoShellWinsOverGoApplet",
                     root,
                 )
@@ -309,27 +309,27 @@ class ManifestValidationTest(unittest.TestCase):
             root = Path(directory) / "coreutils"
             root.mkdir()
             with self.assertRaisesRegex(
-                manifest.ManifestError, "must use bashy:<approved-path>",
+                manifest.ManifestError, "must use bashsharp:<approved-path>",
             ):
                 manifest._shell_routing_evidence_ref(
-                    "true", "sh:internal/cli/route_test.go#TestTrueRouting", root,
+                    "true", "sh:cli/route_test.go#TestTrueRouting", root,
                 )
             with self.assertRaisesRegex(manifest.ManifestError, "escapes"):
                 manifest._shell_routing_evidence_ref(
                     "true",
-                    "bashy:internal/cli/../route_test.go#TestTrueRouting",
+                    "bashsharp:cli/../route_test.go#TestTrueRouting",
                     root,
                 )
             with self.assertRaisesRegex(manifest.ManifestError, "outside approved"):
                 manifest._shell_routing_evidence_ref(
                     "true",
-                    "bashy:cmd/bashy/route_test.go#TestTrueRouting",
+                    "bashsharp:cmd/bashy/route_test.go#TestTrueRouting",
                     root,
                 )
             with self.assertRaisesRegex(manifest.ManifestError, "outside approved"):
                 manifest._shell_routing_evidence_ref(
                     "true",
-                    "bashy:internal/agentos/route_test.go#TestTrueRouting",
+                    "bashsharp:internal/agentos/route_test.go#TestTrueRouting",
                     root,
                 )
 
@@ -339,7 +339,7 @@ class ManifestValidationTest(unittest.TestCase):
             evidence_state="partial",
             shell_evidence="-",
             shell_routing_evidence=(
-                "bashy:internal/cli/posix_routing_test.go#TestBgShellRouting"
+                "bashsharp:cli/posix_routing_test.go#TestBgShellRouting"
             ),
         )
         with mock.patch.object(
@@ -350,7 +350,7 @@ class ManifestValidationTest(unittest.TestCase):
     def test_implemented_shell_row_requires_both_semantic_and_routing_lanes(self) -> None:
         semantic = "sh:interp/posix_bg_test.go#TestBgIssue7Interface"
         routing = (
-            "bashy:internal/cli/profile_b_routing_test.go#TestProfileBRouteBg"
+            "bashsharp:cli/profile_b_routing_test.go#TestProfileBRouteBg"
         )
         changes = self.completed_semantics("bg")
         changes.update(
@@ -396,7 +396,7 @@ class ManifestValidationTest(unittest.TestCase):
             self.changed(
                 "bg",
                 shell_routing_evidence=(
-                    "bashy:internal/cli/not_present_test.go#TestBgShellRouting"
+                    "bashsharp:cli/not_present_test.go#TestBgShellRouting"
                 ),
             ),
             "shell routing evidence is unavailable or unfocused",
@@ -472,12 +472,12 @@ class ManifestValidationTest(unittest.TestCase):
                     "sh", "sh:interp/interp_test.go#TestRunnerEnvNoModify", manifest.ROOT,
                 )
 
-    def test_sh_semantic_lane_cannot_use_bashy_routing_evidence(self) -> None:
+    def test_sh_semantic_lane_cannot_use_bashsharp_routing_evidence(self) -> None:
         changes = self.completed_semantics("sh")
         changes.update(
             evidence_state="partial",
             shell_evidence=(
-                "bashy:internal/cli/profile_b_sh_entrypoint_unix_test.go"
+                "bashsharp:cli/profile_b_sh_entrypoint_unix_test.go"
                 "#TestProfileBShUtilityEntrypointContract"
             ),
         )

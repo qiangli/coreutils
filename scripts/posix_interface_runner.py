@@ -44,7 +44,7 @@ OWNERS = frozenset({"go", "shell"})
 TEST_ID = re.compile(r"^Test[A-Za-z0-9_]*$")
 LOCAL_REF = re.compile(r"^(?P<path>[^:#]+\.go)#(?P<test>Test[A-Za-z0-9_]*)$")
 PREFIXED_REF = re.compile(
-    r"^(?P<repo>sh|bashy):(?P<path>[^:#]+\.go)#(?P<test>Test[A-Za-z0-9_]*)$"
+    r"^(?P<repo>sh|bashsharp):(?P<path>[^:#]+\.go)#(?P<test>Test[A-Za-z0-9_]*)$"
 )
 
 
@@ -157,8 +157,8 @@ def configured_roots(root: Path, env: dict[str, str]) -> dict[str, Path]:
     roots = {"coreutils": root.resolve()}
     if env.get("POSIX_SH_EVIDENCE_ROOT"):
         roots["sh"] = Path(env["POSIX_SH_EVIDENCE_ROOT"]).expanduser().resolve()
-    if env.get("POSIX_BASHY_EVIDENCE_ROOT"):
-        roots["bashy"] = Path(env["POSIX_BASHY_EVIDENCE_ROOT"]).expanduser().resolve()
+    if env.get("POSIX_BASHSHARP_EVIDENCE_ROOT"):
+        roots["bashsharp"] = Path(env["POSIX_BASHSHARP_EVIDENCE_ROOT"]).expanduser().resolve()
     inverse: dict[Path, str] = {}
     for name, resolved in roots.items():
         if resolved in inverse:
@@ -194,8 +194,8 @@ def parse_ref(command: str, lane: str, raw: str, roots: dict[str, Path]) -> Evid
         repo = match.group("repo")
         if lane == "shell_evidence" and repo != "sh":
             raise RunnerError(f"{command}: shell evidence must use sh root: {raw}")
-        if lane == "shell_routing_evidence" and repo != "bashy":
-            raise RunnerError(f"{command}: shell routing evidence must use bashy root: {raw}")
+        if lane == "shell_routing_evidence" and repo != "bashsharp":
+            raise RunnerError(f"{command}: shell routing evidence must use bashsharp root: {raw}")
 
     path = validate_relative_path(command, raw, match.group("path"))
     test = match.group("test")

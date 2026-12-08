@@ -103,15 +103,15 @@ SHELL_EVIDENCE_REF = re.compile(
     r"^sh:(?P<path>[^#]+_test\.go)#(?P<test>Test[A-Za-z0-9_]+)$"
 )
 SHELL_ROUTING_EVIDENCE_REF = re.compile(
-    r"^bashy:(?P<path>[^#]+_test\.go)#(?P<test>Test[A-Za-z0-9_]+)$"
+    r"^bashsharp:(?P<path>[^#]+_test\.go)#(?P<test>Test[A-Za-z0-9_]+)$"
 )
 REQUIRED_INTEGRATION_PROFILES = {
     "go": frozenset({"profile-c", "profile-d"}),
     "shell": frozenset({"profile-b", "profile-d"}),
     "external_provider": frozenset({"profile-c", "profile-d"}),
 }
-BASHY_ROUTING_TEST_ROOTS = (
-    Path("internal/cli"),
+BASHSHARP_ROUTING_TEST_ROOTS = (
+    Path("cli"),
 )
 SH_ENTRYPOINT_SEMANTIC_TESTS = frozenset({
     (Path("interp/interp_test.go"), "TestRunnerPosixStdinArgv0"),
@@ -434,25 +434,25 @@ def _shell_routing_evidence_ref(command: str, raw: str, root: Path) -> bool:
     if not match:
         raise ManifestError(
             f"{command}: shell routing evidence must use "
-            "bashy:<approved-path>#<test-ID> contract"
+            "bashsharp:<approved-path>#<test-ID> contract"
         )
     relative = Path(match.group("path"))
     if relative.is_absolute() or ".." in relative.parts:
         raise ManifestError(
-            f"{command}: shell routing evidence path escapes the bashy repository"
+            f"{command}: shell routing evidence path escapes the BashSharp repository"
         )
-    if not any(relative.is_relative_to(prefix) for prefix in BASHY_ROUTING_TEST_ROOTS):
+    if not any(relative.is_relative_to(prefix) for prefix in BASHSHARP_ROUTING_TEST_ROOTS):
         raise ManifestError(
-            f"{command}: shell routing evidence is outside approved bashy integration paths"
+            f"{command}: shell routing evidence is outside approved BashSharp integration paths"
         )
-    bashy_root = root.parent / "bashy"
+    bashsharp_root = root.parent / "bashsharp"
     if root == ROOT:
-        bashy_root = Path(os.environ.get("POSIX_BASHY_EVIDENCE_ROOT", bashy_root))
-    bashy_root = bashy_root.resolve()
-    path = (bashy_root / relative).resolve()
-    if not path.is_relative_to(bashy_root):
+        bashsharp_root = Path(os.environ.get("POSIX_BASHSHARP_EVIDENCE_ROOT", bashsharp_root))
+    bashsharp_root = bashsharp_root.resolve()
+    path = (bashsharp_root / relative).resolve()
+    if not path.is_relative_to(bashsharp_root):
         raise ManifestError(
-            f"{command}: shell routing evidence path escapes the bashy repository"
+            f"{command}: shell routing evidence path escapes the BashSharp repository"
         )
     if not path.is_file() or not _test_is_declared(path, match.group("test")):
         return False
@@ -800,12 +800,10 @@ def render(rows: list[dict[str, str]]) -> str:
         "source-token audit; finding a token is never proof of runtime behavior.", "",
         "Evidence is lane-specific. Go references stay in `cmds/<command>`; provider",
         "references name a command-specific test in `cmds/posixproviders`; shell semantic",
-        "references normally use `sh:<path>#<TestID>` against the sibling sh repository.",
-        "The sole approved exception is the process-level Bashy sh-entrypoint contract,",
-        "recorded as `bashy:<path>#<TestID>` on the `sh` row because it proves behavior",
-        "that exists only at the selected executable boundary. Shell",
-        "routing references separately use `bashy:<approved-path>#<TestID>` against the",
-        "sibling bashy repository and are legal only for shell-selected rows. Future verified",
+        "references use `sh:<path>#<TestID>` against the sibling sh repository.",
+        "Shell routing references use `bashsharp:<approved-path>#<TestID>` against the",
+        "sibling BashSharp repository and are legal only for shell-selected rows.",
+        "This lane includes the process-level `sh` entrypoint contract. Future verified",
         "shell rows will require both lanes: routing evidence can never substitute for semantic",
         "evidence, and a missing cross-repository reference fails closed.", "",
         "The future integration mapping is already fixed and non-negotiable: Go and external",
