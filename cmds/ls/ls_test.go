@@ -220,6 +220,24 @@ func TestRecursive(t *testing.T) {
 	t.Run("stdout_failure_closure", testLSStdoutFailureClosure)
 }
 
+func TestLSClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	dir := t.TempDir()
+	for _, ignored := range []bool{false, true} {
+		var stderr bytes.Buffer
+		rc := &tool.RunContext{
+			Ctx: context.Background(), Dir: dir, Env: []string{"LC_ALL=C"}, SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{Out: &lsFaultWriter{err: io.ErrClosedPipe}, Err: &stderr},
+		}
+		code := cmd.Run(rc, []string{"-la", "."})
+		if !ignored && (code != 0 || stderr.Len() != 0) {
+			t.Errorf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, stderr.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(stderr.String(), "ls: write error: "+io.ErrClosedPipe.Error())) {
+			t.Errorf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a closed-pipe diagnostic", code, stderr.String())
+		}
+	}
+}
+
 type lsFaultWriter struct {
 	buf       bytes.Buffer
 	failAfter int

@@ -292,7 +292,7 @@ func runWithLocale(rc *tool.RunContext, args []string, openCollator collatorOpen
 	invocation.Out = out
 	rc = &invocation
 	defer func() {
-		if err := out.Err(); err != nil {
+		if err := out.Err(); err != nil && (rc.SIGPIPEIgnored || !tool.IsClosedPipeError(err)) {
 			fmt.Fprintf(rc.Err, "ls: write error: %v\n", err)
 			if code == 0 {
 				code = 1
