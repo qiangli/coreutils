@@ -1,4 +1,4 @@
-//go:build !linux && !darwin
+//go:build !linux && !darwin && !windows
 
 package pscmd
 
@@ -19,7 +19,7 @@ func TestPSNonLinuxLiveSourceFailsExplicitly(t *testing.T) {
 		Stdio: tool.Stdio{Out: &out, Err: &errOut},
 	}
 	if code := run(rc, []string{"-A", "-o", "pid"}); code != 1 || out.Len() != 0 ||
-		!strings.Contains(errOut.String(), "supported only on Linux") {
+		!strings.Contains(errOut.String(), "Run ps on Linux, macOS, or Windows") {
 		t.Fatalf("non-Linux live ps=(code %d, stdout %q, stderr %q)", code, out.String(), errOut.String())
 	}
 }

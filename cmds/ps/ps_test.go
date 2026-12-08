@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	osuser "os/user"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"strconv"
@@ -749,6 +750,35 @@ func TestPSLinuxTimingUnavailableDoesNotInventValues(t *testing.T) {
 	}
 	if enrichWithReader(&process{pid: 10}, readFile) {
 		t.Fatal("missing per-process stat row was retained")
+	}
+}
+
+func TestPSLiveWindowsEnumeratorOwnProcess(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows Toolhelp evidence")
+	}
+	var out, errOut bytes.Buffer
+	rc := &tool.RunContext{
+		Ctx:   context.Background(),
+		Env:   []string{"LC_ALL=C"},
+		Stdio: tool.Stdio{Out: &out, Err: &errOut},
+	}
+	pid := strconv.Itoa(os.Getpid())
+	args := []string{"-p", pid, "-o", "pid=,ppid=,time=,etime=,user=,pgid=,comm="}
+	if code := run(rc, args); code != 0 {
+		t.Fatalf("live Windows ps: code %d, stderr %q", code, errOut.String())
+	}
+	fields := strings.Fields(out.String())
+	if len(fields) < 7 || fields[0] != pid || fields[1] != strconv.Itoa(os.Getppid()) ||
+		fields[2] == "-" || fields[3] == "-" || !strings.HasPrefix(fields[4], "S-1-") || fields[5] != "-" {
+		t.Fatalf("unexpected fields for own process: %q", out.String())
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(out.String()), filepath.Base(exe)) {
+		t.Fatalf("own executable missing: %q", out.String())
 	}
 }
 

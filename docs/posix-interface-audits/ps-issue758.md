@@ -33,12 +33,9 @@ The confirmed observable defects fixed include:
   `/proc/<pid>/cmdline` directly so an empty `argv[0]` and empty arguments are
   not collapsed by the portable enumerator.
 
-The old non-Linux provider supplied no SID, controlling terminal, real IDs,
-CPU time, or Linux enrichment, yet could silently select and label partial
-rows. Live `ps` now fails with status 1 and an explicit Linux-only diagnostic
-on non-Linux targets. Hermetic formatting and selection remain portable and
-cross-compiled. This is a deliberate fail-closed disposition, not an
-approximation.
+Live process inspection is available on Linux, macOS, and Windows. Other
+targets return status 1 with a diagnostic. Hermetic formatting and selection
+tests remain portable.
 
 ## Normative Coverage
 
@@ -59,7 +56,18 @@ approximation.
 
 ## Extensions and Residuals
 
-- macOS: processes come from the kernel kinfo_proc table (sysctl `kern.proc.all`) and argv from `kern.procargs2`, without cgo. CPU time, `vsz` and `wchan` are not available there and print `-`. The `command` format name is accepted as the BSD/procps spelling of `args`.
+- macOS reads the kernel process table and argv through sysctl. Cumulative
+  CPU time comes from the `proc_pidinfo` kernel operation (`SYS_PROC_INFO`,
+  `PROC_PIDTASKINFO`) without cgo. CPU time prints `-` when the query fails.
+  Virtual size and wait channel remain unavailable.
+- Windows takes a Toolhelp snapshot for PID, PPID, and executable name.
+  When access permits, it reads start and CPU times from `GetProcessTimes`
+  and displays the token user SID in `user` and `uid`. The argument vector,
+  POSIX groups and sessions, and controlling terminal are unavailable.
+  Fields without a value print `-`. Explicit PID selection and all-process
+  listings are available. POSIX identity and terminal selection are limited
+  by the missing data.
+- The `command` format name is the BSD/procps spelling of `args`.
 
 - Long option aliases, `--help`, `--version`, and the extra `f`, `s`, `uid`,
   `gid`, `c`, `pri`, `addr`, `sz`, `wchan`, and `start` format names are Bashy

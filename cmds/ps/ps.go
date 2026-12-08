@@ -1,6 +1,5 @@
 // Package pscmd implements the POSIX ps(1) utility.
 //
-// Process enumeration is provided by github.com/tklauser/ps (BSD-3-Clause).
 // Selection and formatting are owned here so their semantics remain testable
 // independently of any host ps binary.
 package pscmd
@@ -19,7 +18,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mattn/go-runewidth"
-	portableps "github.com/tklauser/ps"
 	"golang.org/x/term"
 
 	"github.com/qiangli/coreutils/cmds/internal/tzenv"
@@ -48,7 +46,8 @@ type options struct {
 
 type process struct {
 	pid, ppid, pgid, sid, ruid, euid, rgid, egid, nice int
-	command, args, tty                                 string
+	command, args, tty, ownerSID                       string
+	ttyUnknown                                         bool
 	start                                              time.Time
 	cpu                                                time.Duration
 	vsz, sz                                            uint64
@@ -69,26 +68,6 @@ type processSource interface {
 type liveProcessSource struct{}
 
 func (liveProcessSource) identity() (int, string) { return currentUID(), currentTTY() }
-
-func (liveProcessSource) processes() ([]process, error) {
-	enrichProcess, err := prepareProcessSource()
-	if err != nil {
-		return nil, err
-	}
-	base, err := portableps.Processes()
-	if err != nil {
-		return nil, err
-	}
-	procs := make([]process, 0, len(base))
-	for _, p := range base {
-		q := process{pid: p.PID(), ppid: p.PPID(), ruid: -1, euid: -1, rgid: -1, egid: -1, command: p.Command()}
-		if !enrichProcess(&q) {
-			continue
-		}
-		procs = append(procs, q)
-	}
-	return procs, nil
-}
 
 type renderContext struct {
 	now       time.Time
@@ -452,6 +431,9 @@ func valueAt(p process, name string, render renderContext) string {
 		}
 		return ""
 	case "uid":
+		if p.ownerSID != "" {
+			return p.ownerSID
+		}
 		if p.euid < 0 {
 			return "-"
 		}
@@ -462,6 +444,9 @@ func valueAt(p process, name string, render renderContext) string {
 		}
 		return strconv.Itoa(p.egid)
 	case "user", "ruser":
+		if name == "user" && p.ownerSID != "" {
+			return p.ownerSID
+		}
 		if name == "ruser" {
 			if p.ruid < 0 {
 				return "-"
@@ -541,6 +526,9 @@ func valueAt(p process, name string, render renderContext) string {
 		}
 		return cpuTime(p.cpu)
 	case "tty":
+		if p.ttyUnknown {
+			return "-"
+		}
 		if p.tty == "" {
 			return "?"
 		}

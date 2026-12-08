@@ -5,19 +5,21 @@ package pscmd
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
 
 // The macOS source reads the kernel's kinfo_proc table (sysctl kern.proc.all)
-// once per run and argv from kern.procargs2, all without cgo. CPU time,
-// virtual size and wait channel are not in kinfo_proc on macOS, so those
-// fields stay unknown and print "-" rather than an invented value.
+// once per run and argv from kern.procargs2, all without cgo. CPU time
+// comes from PROC_PIDTASKINFO when the kernel allows access.
 func prepareProcessSource() (func(*process) bool, error) {
 	table, err := unix.SysctlKinfoProcSlice("kern.proc.all")
 	if err != nil {
@@ -63,6 +65,7 @@ func fillFromKinfo(p *process, k *unix.KinfoProc, ttys map[int32]string) {
 	p.priority, p.priorityKnown = int(k.Proc.P_priority), true
 	p.flags, p.flagsKnown = uint64(uint32(k.Proc.P_flag)), true
 	p.state = darwinState(k.Proc.P_stat)
+	p.cpu, p.cpuKnown = darwinCPUTime(p.pid)
 	if tv := k.Proc.P_starttime; tv.Sec != 0 {
 		p.start = time.Unix(tv.Sec, int64(tv.Usec)*1000)
 	}
@@ -79,6 +82,29 @@ func fillFromKinfo(p *process, k *unix.KinfoProc, ttys map[int32]string) {
 		p.args = strings.Join(argv, " ")
 		p.argvKnown = true
 	}
+}
+
+func darwinCPUTime(pid int) (time.Duration, bool) {
+	// proc_pidinfo(pid, PROC_PIDTASKINFO, ...) calls proc_info with
+	// PROC_INFO_CALL_PIDINFO. The Darwin SDK's proc_taskinfo is 96 bytes,
+	// with cumulative user and system nanoseconds at offsets 16 and 24.
+	const procInfoCallPIDInfo = 2
+	const procPIDTaskInfo = 4
+	var info [96]byte
+	var buffer runtime.Pinner
+	buffer.Pin(&info)
+	defer buffer.Unpin()
+	n, _, errno := unix.Syscall6(unix.SYS_PROC_INFO, procInfoCallPIDInfo, uintptr(pid),
+		procPIDTaskInfo, 0, uintptr(unsafe.Pointer(&info[0])), uintptr(len(info)))
+	if errno != 0 || n != uintptr(len(info)) {
+		return 0, false
+	}
+	user := binary.NativeEndian.Uint64(info[16:24])
+	system := binary.NativeEndian.Uint64(info[24:32])
+	if user > math.MaxInt64 || system > math.MaxInt64-user {
+		return 0, false
+	}
+	return time.Duration(user + system), true
 }
 
 // darwinState maps the BSD p_stat codes (SIDL, SRUN, SSLEEP, SSTOP, SZOMB).

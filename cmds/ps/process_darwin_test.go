@@ -31,7 +31,7 @@ func TestPSLiveDarwinEnumeratorOwnProcess(t *testing.T) {
 		t.Fatalf("own pid %d missing from %d processes", pid, len(ps))
 	}
 	if self.euid != os.Geteuid() || self.ppid != os.Getppid() || !self.argvKnown ||
-		!strings.Contains(self.args, os.Args[0]) || self.start.IsZero() || self.state == "" {
+		!strings.Contains(self.args, os.Args[0]) || self.start.IsZero() || !self.cpuKnown || self.state == "" {
 		t.Fatalf("own process = %+v", *self)
 	}
 	var out, errOut bytes.Buffer
