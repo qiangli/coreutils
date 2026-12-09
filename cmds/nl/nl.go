@@ -135,8 +135,7 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 	if err := w.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "nl: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "nl", err)
 	}
 	return exit
 }

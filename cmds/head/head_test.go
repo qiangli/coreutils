@@ -196,7 +196,7 @@ func TestHeadErrors(t *testing.T) {
 func TestHeadWriteError(t *testing.T) {
 	var errb bytes.Buffer
 	rc := &tool.RunContext{
-		Ctx: context.Background(), Dir: t.TempDir(),
+		Ctx: context.Background(), Dir: t.TempDir(), SIGPIPEIgnored: true,
 		Stdio: tool.Stdio{
 			In:  strings.NewReader("line\n"),
 			Out: headFailWriter{err: io.ErrClosedPipe},
@@ -215,7 +215,7 @@ func TestHeadWriteError(t *testing.T) {
 func TestHeadMidStreamWriteErrorIsNotReportedAsReadError(t *testing.T) {
 	var errb bytes.Buffer
 	rc := &tool.RunContext{
-		Ctx: context.Background(), Dir: t.TempDir(),
+		Ctx: context.Background(), Dir: t.TempDir(), SIGPIPEIgnored: true,
 		Stdio: tool.Stdio{
 			In:  strings.NewReader(strings.Repeat("line\n", 2000)),
 			Out: headFailWriter{err: io.ErrClosedPipe},

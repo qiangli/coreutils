@@ -123,16 +123,14 @@ func run(rc *tool.RunContext, args []string) int {
 		if err != nil {
 			var writeErr *headWriteError
 			if errors.As(err, &writeErr) {
-				fmt.Fprintf(rc.Err, "head: write error: %v\n", writeErr.err)
-				return 1
+				return tool.WriteFailure(rc, "head", writeErr.err)
 			}
 			fmt.Fprintf(rc.Err, "head: error reading '%s': %v\n", name, sysErr(err))
 			exit = 1
 		}
 	}
 	if err := bw.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "head: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "head", err)
 	}
 	return exit
 }

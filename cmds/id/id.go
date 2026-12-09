@@ -121,8 +121,7 @@ func run(rc *tool.RunContext, args []string) int {
 				err = io.ErrShortWrite
 			}
 			if err != nil {
-				fmt.Fprintf(rc.Err, "id: write error: %v\n", err)
-				return 1
+				return tool.WriteFailure(rc, "id", err)
 			}
 		}
 	}

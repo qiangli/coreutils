@@ -342,8 +342,9 @@ func runWithProfile(rc *tool.RunContext, args []string, profile platformProfile)
 			exit = 1
 		}
 		if err := w.Flush(); err != nil {
-			fmt.Fprintf(rc.Err, "od: write error: %v\n", err)
-			exit = 1
+			if code := tool.WriteFailure(rc, "od", err); code != 0 {
+				exit = code
+			}
 		}
 	}
 	for _, c := range closers {

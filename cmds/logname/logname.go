@@ -46,8 +46,7 @@ func runWith(rc *tool.RunContext, args []string, resolve func() string) int {
 		err = io.ErrShortWrite
 	}
 	if err != nil {
-		fmt.Fprintf(rc.Err, "logname: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "logname", err)
 	}
 	return 0
 }

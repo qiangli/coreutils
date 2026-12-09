@@ -314,6 +314,10 @@ func run(rc *tool.RunContext, args []string) int {
 				flushDiag()
 				return interruptExit
 			}
+			if tool.IsClosedPipeError(err) && !strings.HasPrefix(err.Error(), "alert:") && !strings.HasPrefix(err.Error(), "/dev/tty:") {
+				flushDiag()
+				return tool.WriteFailure(rc, "pr", err)
+			}
 			fmt.Fprintf(diag, "pr: %s: %v\n", name, tool.SysErr(err))
 			exit = 1
 			continue
@@ -323,9 +327,8 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 	if err := w.Flush(); err != nil {
-		fmt.Fprintf(diag, "pr: write error: %v\n", err)
 		flushDiag()
-		return 1
+		return tool.WriteFailure(rc, "pr", err)
 	}
 	flushDiag()
 	return exit
@@ -359,17 +362,18 @@ func runMerge(rc *tool.RunContext, diag io.Writer, files []string, w *bufio.Writ
 	if err := printMerge(readers, w, o); err != nil {
 		if errors.Is(err, errPauseInterrupted) {
 			if flushErr := w.Flush(); flushErr != nil {
-				fmt.Fprintf(diag, "pr: write error: %v\n", flushErr)
-				return 1
+				return tool.WriteFailure(rc, "pr", flushErr)
 			}
 			return interruptExit
+		}
+		if tool.IsClosedPipeError(err) && !strings.HasPrefix(err.Error(), "alert:") && !strings.HasPrefix(err.Error(), "/dev/tty:") {
+			return tool.WriteFailure(rc, "pr", err)
 		}
 		fmt.Fprintf(diag, "pr: merge: %v\n", tool.SysErr(err))
 		return 1
 	}
 	if err := w.Flush(); err != nil {
-		fmt.Fprintf(diag, "pr: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "pr", err)
 	}
 	return exit
 }

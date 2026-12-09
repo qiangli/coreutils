@@ -74,8 +74,7 @@ func runCharmapConversion(rc *tool.RunContext, fromPath, toPath string, files []
 				err = io.ErrShortWrite
 			}
 			if err != nil {
-				fmt.Fprintf(rc.Err, "iconv: write error: %v\n", err)
-				return 1
+				return tool.WriteFailure(rc, "iconv", err)
 			}
 			pos += consumed
 		}
