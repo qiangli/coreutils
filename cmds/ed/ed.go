@@ -37,8 +37,7 @@ func run(rc *tool.RunContext, args []string) int {
 	child.Out, child.Err = out, errOut
 	code := runCore(&child, args)
 	if out.err != nil {
-		fmt.Fprintf(rc.Err, "ed: write error: %v\n", out.err)
-		return 1
+		return tool.WriteFailure(rc, "ed", out.err)
 	}
 	if errOut.err != nil {
 		if code != 0 {

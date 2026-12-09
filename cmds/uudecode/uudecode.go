@@ -158,6 +158,9 @@ func decodePart(rc *tool.RunContext, r *bufio.Reader, h header, override string)
 	}
 	if toStdout {
 		if err := decode(rc.Out); err != nil {
+			if tool.IsClosedPipeError(err) {
+				return tool.WriteFailure(rc, "uudecode", io.ErrClosedPipe) == 0
+			}
 			fmt.Fprintf(rc.Err, "uudecode: %v\n", err)
 			return false
 		}

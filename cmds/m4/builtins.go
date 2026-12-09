@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/qiangli/coreutils/tool"
 )
 
 // builtinFunc implements a built-in macro. It returns the text to be
@@ -183,6 +185,10 @@ func init() {
 		// syscmd writes directly to the invocation stream. Flush m4's buffered
 		// prefix first so observable output remains in source order.
 		if err := p.out.Flush(); err != nil {
+			if tool.IsClosedPipeError(err) {
+				p.flushErr = err
+				panic(fatal{})
+			}
 			p.fatalf("write error: %v", err)
 		}
 		p.sysval = p.runSystem(args[0].text)

@@ -73,7 +73,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `dirname` | `cmds/dirname` | — | GNU Coreutils | yes | yes | 1 | 7 |
 | `du` | `cmds/du` | — | GNU Coreutils | yes | yes | 3 | 39 |
 | `echo` | `cmds/echo` | — | GNU Coreutils | yes | yes | 1 | 5 |
-| `ed` | `cmds/ed` | — | POSIX/Unix utility | no | yes | 4 | 48 |
+| `ed` | `cmds/ed` | — | POSIX/Unix utility | no | yes | 5 | 49 |
 | `env` | `cmds/env` | — | GNU Coreutils | yes | yes | 6 | 39 |
 | `ex` | `cmds/posixproviders` | — | POSIX external provider | no | yes | 4 | 27 |
 | `expand` | `cmds/expand` | — | GNU Coreutils | yes | yes | 2 | 30 |
@@ -81,7 +81,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `factor` | `cmds/factor` | — | GNU Coreutils | yes | no | 1 | 3 |
 | `false` | `cmds/false` | — | GNU Coreutils | yes | yes | 1 | 2 |
 | `file` | `cmds/file` | — | POSIX/Unix utility | no | yes | 4 | 41 |
-| `find` | `cmds/find` | — | POSIX/Unix utility | no | yes | 12 | 84 |
+| `find` | `cmds/find` | — | POSIX/Unix utility | no | yes | 13 | 85 |
 | `fmt` | `cmds/fmt` | — | GNU Coreutils | yes | no | 1 | 19 |
 | `fold` | `cmds/fold` | — | GNU Coreutils | yes | yes | 2 | 31 |
 | `gencat` | `cmds/gencat` | — | POSIX/Unix utility | no | yes | 2 | 2 |
@@ -104,9 +104,9 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `logname` | `cmds/logname` | — | GNU Coreutils | yes | yes | 3 | 11 |
 | `lp` | `cmds/lp` | — | POSIX/Unix utility | no | yes | 2 | 18 |
 | `ls` | `cmds/ls` | — | GNU Coreutils | yes | yes | 6 | 72 |
-| `m4` | `cmds/m4` | — | POSIX/Unix utility | no | yes | 2 | 39 |
-| `mail` | `cmds/mailx` | mailx | Bashy/other extension | no | no | 4 | 37 |
-| `mailx` | `cmds/mailx` | — | POSIX/Unix utility | no | yes | 4 | 37 |
+| `m4` | `cmds/m4` | — | POSIX/Unix utility | no | yes | 3 | 40 |
+| `mail` | `cmds/mailx` | mailx | Bashy/other extension | no | no | 5 | 38 |
+| `mailx` | `cmds/mailx` | — | POSIX/Unix utility | no | yes | 5 | 38 |
 | `make` | `cmds/make` | — | POSIX/Unix utility | no | yes | 4 | 35 |
 | `man` | `cmds/man` | — | POSIX/Unix utility | no | yes | 1 | 7 |
 | `md5sum` | `cmds/md5sum` | — | GNU Coreutils | yes | no | 1 | 15 |
@@ -115,7 +115,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `mkfifo` | `cmds/mkfifo` | — | GNU Coreutils | yes | yes | 4 | 25 |
 | `mknod` | `cmds/mknod` | — | GNU Coreutils | yes | no | 1 | 4 |
 | `mktemp` | `cmds/mktemp` | — | GNU Coreutils | yes | no | 1 | 9 |
-| `more` | `cmds/more` | — | POSIX/Unix utility | no | yes | 4 | 69 |
+| `more` | `cmds/more` | — | POSIX/Unix utility | no | yes | 5 | 70 |
 | `mv` | `cmds/mv` | — | GNU Coreutils | yes | yes | 3 | 46 |
 | `newgrp` | `cmds/newgrp` | — | POSIX/Unix utility | no | yes | 6 | 57 |
 | `nice` | `cmds/nice` | — | GNU Coreutils | yes | yes | 6 | 25 |
@@ -128,7 +128,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `paste` | `cmds/paste` | — | GNU Coreutils | yes | yes | 4 | 20 |
 | `patch` | `cmds/patch` | — | POSIX/Unix utility | no | yes | 3 | 66 |
 | `pathchk` | `cmds/pathchk` | — | GNU Coreutils | yes | yes | 5 | 25 |
-| `pax` | `cmds/pax` | — | POSIX/Unix utility | no | yes | 18 | 213 |
+| `pax` | `cmds/pax` | — | POSIX/Unix utility | no | yes | 19 | 214 |
 | `pinky` | `cmds/pinky` | — | GNU Coreutils | yes | no | 1 | 6 |
 | `posix-providers` | `cmds/posixproviders` | — | Bashy/other extension | no | no | 4 | 27 |
 | `posixgate` | `cmds/posixgate` | — | Bashy/other extension | no | no | 1 | 33 |
@@ -166,7 +166,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `tac` | `cmds/tac` | — | GNU Coreutils | yes | no | 2 | 7 |
 | `tail` | `cmds/tail` | — | GNU Coreutils | yes | yes | 5 | 35 |
 | `talk` | `cmds/talk` | — | POSIX/Unix utility | no | yes | 6 | 26 |
-| `tee` | `cmds/tee` | — | GNU Coreutils | yes | yes | 3 | 31 |
+| `tee` | `cmds/tee` | — | GNU Coreutils | yes | yes | 4 | 32 |
 | `test` | `cmds/test` | — | GNU Coreutils | yes | yes | 3 | 32 |
 | `time` | `cmds/time` | — | POSIX/Unix utility | no | yes | 4 | 18 |
 | `timeout` | `cmds/timeout` | — | GNU Coreutils | yes | no | 3 | 9 |
@@ -183,15 +183,15 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `unlink` | `cmds/unlink` | — | GNU Coreutils | yes | no | 1 | 3 |
 | `uptime` | `cmds/uptime` | — | GNU Coreutils | yes | no | 1 | 5 |
 | `users` | `cmds/users` | — | GNU Coreutils | yes | no | 1 | 1 |
-| `uudecode` | `cmds/uudecode` | — | POSIX/Unix utility | no | yes | 2 | 21 |
-| `uuencode` | `cmds/uuencode` | — | POSIX/Unix utility | no | yes | 1 | 8 |
+| `uudecode` | `cmds/uudecode` | — | POSIX/Unix utility | no | yes | 3 | 22 |
+| `uuencode` | `cmds/uuencode` | — | POSIX/Unix utility | no | yes | 2 | 9 |
 | `vdir` | `cmds/vdir` | — | GNU Coreutils | yes | no | 1 | 4 |
 | `vi` | `cmds/posixproviders` | — | POSIX external provider | no | yes | 4 | 27 |
 | `wc` | `cmds/wc` | — | GNU Coreutils | yes | yes | 4 | 34 |
 | `who` | `cmds/who` | — | GNU Coreutils | yes | yes | 4 | 33 |
 | `whoami` | `cmds/whoami` | — | GNU Coreutils | yes | no | 1 | 3 |
 | `write` | `cmds/write` | — | POSIX/Unix utility | no | yes | 6 | 86 |
-| `xargs` | `cmds/xargs` | — | POSIX/Unix utility | no | yes | 4 | 52 |
+| `xargs` | `cmds/xargs` | — | POSIX/Unix utility | no | yes | 5 | 53 |
 | `yes` | `cmds/yes` | — | GNU Coreutils | yes | no | 1 | 5 |
 
 ## Release-withheld implementations

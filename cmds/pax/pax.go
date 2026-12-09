@@ -572,8 +572,7 @@ func listModeWithOpener(rc *tool.RunContext, o *options, patterns []string, open
 				return 1
 			}
 			if _, err := fmt.Fprintln(rc.Out, line); err != nil {
-				fmt.Fprintf(rc.Err, "pax: write error: %v\n", err)
-				return 1
+				return tool.WriteFailure(rc, "pax", err)
 			}
 		} else if o.verbose {
 			stamp, err := verboseListTimestamp(h.ModTime, now, tzenv.Location(rc.Env), o.timeFormat)
@@ -599,13 +598,11 @@ func listModeWithOpener(rc *tool.RunContext, o *options, patterns []string, open
 					headerModeString(h), nlink, h.Uname, h.Gname, size, stamp, name)
 			}
 			if writeErr != nil {
-				fmt.Fprintf(rc.Err, "pax: write error: %v\n", writeErr)
-				return 1
+				return tool.WriteFailure(rc, "pax", writeErr)
 			}
 		} else {
 			if _, err := fmt.Fprintln(rc.Out, name); err != nil {
-				fmt.Fprintf(rc.Err, "pax: write error: %v\n", err)
-				return 1
+				return tool.WriteFailure(rc, "pax", err)
 			}
 		}
 	}
