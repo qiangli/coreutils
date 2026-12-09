@@ -33,6 +33,21 @@ func TestTTYNotAFile(t *testing.T) {
 	}
 }
 
+func TestTTYClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Dir: t.TempDir(), SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{In: strings.NewReader(""), Out: tool.ClosedPipeWriter{}, Err: &errb}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "tty: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}
+
 func TestTTYSilent(t *testing.T) {
 	// All three spellings (-s, --silent, --quiet) are the same flag:
 	// suppress output and report only the terminal/non-terminal status.
@@ -136,7 +151,7 @@ func TestTTYShortWriteAndInvalidDescriptorAreErrors(t *testing.T) {
 	var errb bytes.Buffer
 	rc := &tool.RunContext{Ctx: context.Background(), Dir: t.TempDir(),
 		Stdio: tool.Stdio{In: strings.NewReader(""), Out: shortWriter{}, Err: &errb}}
-	if code := cmd.Run(rc, nil); code != 3 || !strings.Contains(errb.String(), io.ErrShortWrite.Error()) {
+	if code := cmd.Run(rc, nil); code != 3 || !strings.Contains(strings.ToLower(errb.String()), io.ErrShortWrite.Error()) {
 		t.Fatalf("short write: code=%d err=%q", code, errb.String())
 	}
 

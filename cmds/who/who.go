@@ -25,9 +25,9 @@ func run(rc *tool.RunContext, args []string) (code int) {
 	rc = &invocation
 	defer func() {
 		if err := out.Err(); err != nil {
-			fmt.Fprintf(rc.Err, "who: write error: %v\n", err)
-			if code == 0 {
-				code = 1
+			status := tool.WriteFailure(rc, "who", err)
+			if status == 0 || code == 0 {
+				code = status
 			}
 		}
 	}()

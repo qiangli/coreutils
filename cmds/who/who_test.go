@@ -58,6 +58,25 @@ func TestWhoPropagatesStdoutFailures(t *testing.T) {
 	}
 }
 
+func TestWhoClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "utmp"), []byte("alice pts/7 1700000000 host\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Dir: dir, Env: []string{"TZ=UTC", "LC_ALL=C"}, SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb}}
+		code := run(rc, []string{"utmp"})
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "who: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}
+
 func TestWhoFileAndCount(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "utmp"), []byte("bob pts/1 1 host\nalice tty1 2 host\n"), 0o644); err != nil {

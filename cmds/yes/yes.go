@@ -54,9 +54,7 @@ func run(rc *tool.RunContext, args []string) int {
 		default:
 		}
 		if _, err := rc.Out.Write(out); err != nil {
-			// Closed pipe (EPIPE) or any write error: exit quietly,
-			// matching GNU yes dying silently on SIGPIPE.
-			return 1
+			return tool.WriteFailure(rc, "yes", err)
 		}
 	}
 }

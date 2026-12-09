@@ -70,7 +70,10 @@ func run(rc *tool.RunContext, args []string) int {
 			err = io.ErrShortWrite
 		}
 		if err != nil {
-			fmt.Fprintf(rc.Err, "tty: write error: %v\n", err)
+			status := tool.WriteFailure(rc, "tty", err)
+			if status == 0 || tool.IsClosedPipeError(err) {
+				return status
+			}
 			return 3
 		}
 	}

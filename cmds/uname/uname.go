@@ -132,8 +132,7 @@ func runWithProbe(rc *tool.RunContext, args []string, systemProbe probeFunc) int
 		err = io.ErrShortWrite
 	}
 	if err != nil {
-		fmt.Fprintf(rc.Err, "uname: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "uname", err)
 	}
 	return 0
 }
