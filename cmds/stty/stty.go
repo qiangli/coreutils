@@ -121,8 +121,7 @@ func printSettings(rc *tool.RunContext, fd int, all, save bool) int {
 	}
 	if save {
 		if _, err := fmt.Fprintln(rc.Out, encodeState(state)); err != nil {
-			fmt.Fprintf(rc.Err, "stty: write error: %v\n", err)
-			return 1
+			return tool.WriteFailure(rc, "stty", err)
 		}
 		return 0
 	}
@@ -135,8 +134,7 @@ func printSettings(rc *tool.RunContext, fd int, all, save bool) int {
 	reportRC.Out = &report
 	printReadableSettings(&reportRC, state, h, w, all)
 	if _, err := rc.Out.Write(report.Bytes()); err != nil {
-		fmt.Fprintf(rc.Err, "stty: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "stty", err)
 	}
 	return 0
 }
@@ -237,7 +235,8 @@ func applySettings(rc *tool.RunContext, fd int, ops []string) int {
 				return 1
 			}
 			if _, err := fmt.Fprintf(rc.Out, "%d %d\n", h, w); err != nil {
-				return fail(fmt.Errorf("write error: %w", err))
+				rollback()
+				return tool.WriteFailure(rc, "stty", err)
 			}
 		case op == "baud":
 			state, err := getTerminalState(fd)
@@ -246,7 +245,8 @@ func applySettings(rc *tool.RunContext, fd int, ops []string) int {
 				return 1
 			}
 			if _, err := fmt.Fprintln(rc.Out, outputBaud(state)); err != nil {
-				return fail(fmt.Errorf("write error: %w", err))
+				rollback()
+				return tool.WriteFailure(rc, "stty", err)
 			}
 		case simpleModes[base] && (op == base || modeMayBeNegated(base)):
 			if err := applyMode(fd, op); err != nil {

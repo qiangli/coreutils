@@ -203,8 +203,7 @@ func run(rc *tool.RunContext, args []string) (exitCode int) {
 		emitShuffled(out, rng, lines, count, *repeat, lineTerm)
 	}
 	if err := out.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "shuf: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "shuf", err)
 	}
 	return 0
 }

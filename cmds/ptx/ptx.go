@@ -211,13 +211,11 @@ func run(rc *tool.RunContext, args []string) int {
 	w := bufio.NewWriter(rc.Out)
 	for _, e := range entries {
 		if _, werr := w.WriteString(formatEntry(e, opts) + "\n"); werr != nil {
-			fmt.Fprintf(rc.Err, "ptx: write error: %v\n", werr)
-			return 1
+			return tool.WriteFailure(rc, "ptx", werr)
 		}
 	}
 	if err := w.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "ptx: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "ptx", err)
 	}
 	return status
 }
