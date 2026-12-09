@@ -118,15 +118,22 @@ func run(rc *tool.RunContext, args []string) int {
 			status = 1
 			continue
 		}
-		if err := foldStream(r, out, width, mode, *spaces, model); err != nil {
-			fmt.Fprintf(rc.Err, "fold: %s: %v\n", name, err)
-			status = 1
-		}
+		err = foldStream(r, out, width, mode, *spaces, model)
 		if closer != nil {
 			closer.Close()
 		}
+		if err != nil {
+			if tool.IsClosedPipeError(err) && tool.IsClosedPipeError(out.Flush()) {
+				return tool.WriteFailure(rc, "fold", err)
+			}
+			fmt.Fprintf(rc.Err, "fold: %s: %v\n", name, err)
+			status = 1
+		}
 	}
 	if err := out.Flush(); err != nil {
+		if tool.IsClosedPipeError(err) {
+			return tool.WriteFailure(rc, "fold", err)
+		}
 		fmt.Fprintf(rc.Err, "fold: write error: %v\n", err)
 		return 1
 	}

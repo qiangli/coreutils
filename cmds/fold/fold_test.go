@@ -315,3 +315,18 @@ func TestFoldPOSIXOperandsAndErrors(t *testing.T) {
 		t.Fatalf("fold missing then file: code=%d out=%q err=%q", code, out.String(), errb.String())
 	}
 }
+
+func TestFoldClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var stderr bytes.Buffer
+		rc := &tool.RunContext{Ctx: t.Context(), Dir: t.TempDir(), Env: []string{"LC_ALL=C"}, SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{In: strings.NewReader(strings.Repeat("match\n", 2048)), Out: tool.ClosedPipeWriter{}, Err: &stderr}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || stderr.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, stderr.String())
+		}
+		if ignored && (code != 1 || !strings.HasPrefix(stderr.String(), "fold: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a write diagnostic", code, stderr.String())
+		}
+	}
+}

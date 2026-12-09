@@ -179,6 +179,9 @@ func run(rc *tool.RunContext, args []string) int {
 	}
 	for _, e := range env {
 		if err := writeEnvOutput(rc.Out, e.raw+sep); err != nil {
+			if tool.IsClosedPipeError(err) {
+				return tool.WriteFailure(rc, "env", err)
+			}
 			fmt.Fprintf(rc.Err, "env: write error: %v\n", err)
 			return 1
 		}
