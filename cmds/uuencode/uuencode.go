@@ -80,8 +80,7 @@ func run(rc *tool.RunContext, args []string) int {
 		prefix = "begin-base64"
 	}
 	if _, err := fmt.Fprintf(rc.Out, "%s %03o %s\n", prefix, mode.Perm(), remote); err != nil {
-		fmt.Fprintf(rc.Err, "uuencode: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "uuencode", err)
 	}
 	if *base64Mode {
 		return encodeBase64(rc, input)
@@ -134,16 +133,14 @@ func encodeClassic(rc *tool.RunContext, input io.Reader) int {
 		}
 		line = append(line, '\n')
 		if _, err := rc.Out.Write(line); err != nil {
-			fmt.Fprintf(rc.Err, "uuencode: write error: %v\n", err)
-			return 1
+			return tool.WriteFailure(rc, "uuencode", err)
 		}
 		if err == io.ErrUnexpectedEOF {
 			break
 		}
 	}
 	if _, err := io.WriteString(rc.Out, " \nend\n"); err != nil {
-		fmt.Fprintf(rc.Err, "uuencode: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "uuencode", err)
 	}
 	return 0
 }
@@ -166,16 +163,14 @@ func encodeBase64(rc *tool.RunContext, input io.Reader) int {
 		line := make([]byte, base64.StdEncoding.EncodedLen(n))
 		base64.StdEncoding.Encode(line, buf[:n])
 		if _, err := fmt.Fprintf(rc.Out, "%s\n", line); err != nil {
-			fmt.Fprintf(rc.Err, "uuencode: write error: %v\n", err)
-			return 1
+			return tool.WriteFailure(rc, "uuencode", err)
 		}
 		if err == io.ErrUnexpectedEOF {
 			break
 		}
 	}
 	if _, err := io.WriteString(rc.Out, "====\n"); err != nil {
-		fmt.Fprintf(rc.Err, "uuencode: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "uuencode", err)
 	}
 	return 0
 }

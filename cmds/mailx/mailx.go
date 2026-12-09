@@ -63,8 +63,7 @@ func runTool(rc *tool.RunContext, invoked *tool.Tool, args []string) int {
 	child.Out, child.Err = out, errOut
 	code := runToolCore(&child, invoked, args)
 	if out.err != nil {
-		diagnostic(rc, invoked, "write error: %v", out.err)
-		return 1
+		return tool.WriteFailure(rc, invoked.Name, out.err)
 	}
 	if errOut.err != nil {
 		if code != 0 {

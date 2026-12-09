@@ -23,9 +23,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/qiangli/bash/execbudget"
 	"github.com/qiangli/coreutils/pkg/locale"
 	"github.com/qiangli/coreutils/tool"
-	"github.com/qiangli/bash/execbudget"
 )
 
 var cmd = &tool.Tool{
@@ -875,25 +875,36 @@ func execBatches(rc *tool.RunContext, batches [][]string, o options) int {
 			// regression). Record the failure under the lock, report the
 			// shared diagnostic once, and call note() only after releasing.
 			var writeErr error
+			writeFailed := false
 			mu.Lock()
 			if _, err := rc.Out.Write(ob.Bytes()); err != nil {
 				writeErr = err
 			}
 			if _, err := rc.Err.Write(eb.Bytes()); err != nil && writeErr == nil {
 				writeErr = err
-			}
-			if writeErr != nil {
-				stopped = true
+				// A failed diagnostic stream is reported the old way;
+				// only a failed stdout flush gets the closed-pipe rule.
 				if !reportedWriteErr {
 					reportedWriteErr = true
 					fmt.Fprintf(rc.Err, "xargs: write error: %v\n", tool.SysErr(writeErr))
 				}
+				writeFailed = true
+			} else if writeErr != nil {
+				if !reportedWriteErr {
+					reportedWriteErr = true
+					writeFailed = tool.WriteFailure(rc, "xargs", writeErr) != 0
+				} else {
+					writeFailed = !tool.IsClosedPipeError(writeErr) || rc.SIGPIPEIgnored
+				}
+			}
+			if writeErr != nil {
+				stopped = true
 			}
 			if stop {
 				stopped = true
 			}
 			mu.Unlock()
-			if writeErr != nil {
+			if writeFailed {
 				note(1)
 			}
 		}(argv)

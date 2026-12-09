@@ -245,8 +245,7 @@ leading:
 	// diagnostic on stderr and a non-zero status, never a silent exit 0
 	// (find > /dev/full must not look like success).
 	if w.writeErr != nil {
-		fmt.Fprintf(rc.Err, "%s: write error: %v\n", cmd.Name, w.writeErr)
-		return 1
+		return tool.WriteFailure(rc, cmd.Name, w.writeErr)
 	}
 	if w.errored {
 		return 1

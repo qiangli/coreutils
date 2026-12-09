@@ -215,8 +215,9 @@ func run(rc *tool.RunContext, args []string) int {
 		p := &pager{rc: rc, out: w, tty: ch, o: o, files: files}
 		exit := p.run()
 		if err := w.Flush(); err != nil {
-			fmt.Fprintf(rc.Err, "more: write error: %v\n", err)
-			exit = 1
+			if tool.WriteFailure(rc, "more", err) != 0 {
+				exit = 1
+			}
 		}
 		if err := ch.close(); err != nil {
 			fmt.Fprintf(rc.Err, "more: controlling terminal: close: %v\n", tool.SysErr(err))
@@ -245,8 +246,10 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 	if err := w.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "more: write error: %v\n", err)
-		return 1
+		if status := tool.WriteFailure(rc, "more", err); status != 0 {
+			return status
+		}
+		return exit
 	}
 	return exit
 }

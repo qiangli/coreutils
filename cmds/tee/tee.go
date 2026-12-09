@@ -102,6 +102,7 @@ func runWithOpen(rc *tool.RunContext, args []string, openOutput openOutputFunc) 
 
 	buf := make([]byte, 32*1024)
 	writeErr := false
+	var stdoutClosedErr error
 Write:
 	for {
 		n, rerr := rc.In.Read(buf)
@@ -117,6 +118,10 @@ Write:
 				}
 				if werr == nil {
 					continue
+				}
+				if s.isStdout && mode == modePOSIX && tool.IsClosedPipeError(werr) {
+					stdoutClosedErr = werr
+					break Write
 				}
 				isPipe := isPipeWriter(s.w)
 				diagnose, exit := mode.writeBehavior(s.isStdout, isPipe)
@@ -152,6 +157,9 @@ Write:
 			fmt.Fprintf(rc.Err, "tee: %s: %v\n", s.name, pathErr(err))
 			status = 1
 		}
+	}
+	if stdoutClosedErr != nil {
+		return tool.WriteFailure(rc, "tee", stdoutClosedErr)
 	}
 	if status == 0 && writeErr {
 		status = 1

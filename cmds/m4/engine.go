@@ -104,6 +104,7 @@ type processor struct {
 	sysval     int
 	exitSet    bool
 	exitCode   int
+	flushErr   error // closed-pipe flush failure deferred to process
 }
 
 func newProcessor(rc *tool.RunContext, files []string, options []cmdlineOp) *processor {
@@ -135,9 +136,10 @@ func (p *processor) process() (code int) {
 				code = p.exitCode
 			}
 		}
-		if err := p.out.Flush(); err != nil && code == 0 {
-			fmt.Fprintf(p.rc.Err, "m4: write error: %v\n", err)
-			code = 1
+		if p.flushErr != nil {
+			code = tool.WriteFailure(p.rc, "m4", p.flushErr)
+		} else if err := p.out.Flush(); err != nil && code == 0 {
+			code = tool.WriteFailure(p.rc, "m4", err)
 		}
 	}()
 	for {
