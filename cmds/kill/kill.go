@@ -136,8 +136,10 @@ func listSignals(rc *tool.RunContext, args []string) int {
 // a nonzero exit status follows "an error occurred").
 func writeOut(rc *tool.RunContext, s string) int {
 	if _, err := io.WriteString(rc.Out, s); err != nil {
-		fmt.Fprintf(rc.Err, "kill: write error: %v\n", tool.SysErr(err))
-		return 1
+		if tool.IsClosedPipeError(err) {
+			return tool.WriteFailure(rc, "kill", err)
+		}
+		return tool.WriteFailure(rc, "kill", tool.SysErr(err))
 	}
 	return 0
 }

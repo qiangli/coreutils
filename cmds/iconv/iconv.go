@@ -142,8 +142,7 @@ func run(rc *tool.RunContext, args []string) int {
 				err = io.ErrShortWrite
 			}
 			if err != nil {
-				fmt.Fprintf(rc.Err, "iconv: write error: %v\n", err)
-				return 1
+				return tool.WriteFailure(rc, "iconv", err)
 			}
 		}
 		return 0
@@ -261,7 +260,10 @@ func run(rc *tool.RunContext, args []string) int {
 			// -s suppresses diagnostics about invalid/unrepresentable
 			// characters only; an output-device error must remain visible.
 			if trackedOut.err != nil {
-				fmt.Fprintf(rc.Err, "iconv: write error: %v\n", trackedOut.err)
+				if code := tool.WriteFailure(rc, "iconv", trackedOut.err); code != 0 {
+					return code
+				}
+				return status
 			} else if trackedIn.err != nil {
 				fmt.Fprintf(rc.Err, "iconv: %s: %v\n", displayName(name), trackedIn.err)
 			} else if !*silent {
@@ -284,7 +286,9 @@ func run(rc *tool.RunContext, args []string) int {
 	}
 	if err := out.Close(); err != nil {
 		if trackedOut.err != nil || !*silent {
-			fmt.Fprintf(rc.Err, "iconv: write error: %v\n", err)
+			if code := tool.WriteFailure(rc, "iconv", err); code == 0 {
+				return status
+			}
 		}
 		status = 1
 	}

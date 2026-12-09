@@ -101,8 +101,9 @@ func run(rc *tool.RunContext, args []string) int {
 		status = pasteParallel(rc, operands, open, dc, out, lineEnd)
 	}
 	if err := out.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "paste: write error: %v\n", err)
-		status = 1
+		if code := tool.WriteFailure(rc, "paste", err); code != 0 {
+			status = code
+		}
 	}
 	return status
 }

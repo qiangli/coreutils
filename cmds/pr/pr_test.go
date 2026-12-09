@@ -501,7 +501,7 @@ func TestPRMergeFlushErrorStopsBeforeAnotherPause(t *testing.T) {
 	writeFixed(t, dir, "two", "c\nd\n")
 	var errb bytes.Buffer
 	rc := &tool.RunContext{
-		Ctx: context.Background(), Dir: dir,
+		Ctx: context.Background(), Dir: dir, SIGPIPEIgnored: true,
 		Stdio: tool.Stdio{
 			In:  strings.NewReader(""),
 			Out: failingWriter{err: errors.New("broken pipe")},
