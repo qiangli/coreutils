@@ -8,7 +8,6 @@
 package basenamecmd
 
 import (
-	"fmt"
 	"io"
 	"strings"
 
@@ -69,8 +68,7 @@ func run(rc *tool.RunContext, args []string) int {
 			err = io.ErrShortWrite
 		}
 		if err != nil {
-			fmt.Fprintf(rc.Err, "basename: write error: %v\n", err)
-			return 1
+			return tool.WriteFailure(rc, "basename", err)
 		}
 	}
 	return 0

@@ -23,7 +23,7 @@ func TestWriteFailure(t *testing.T) {
 		{"EPIPE", syscall.EPIPE, false, 0, ""},
 		{"closed pipe, SIGPIPE ignored", io.ErrClosedPipe, true, 1, "yes: write error:"},
 		{"disk full", syscall.ENOSPC, false, 1, "yes: write error:"},
-		{"other", errors.New("boom"), false, 1, "yes: write error: Boom"},
+		{"other", errors.New("boom"), false, 1, "yes: write error: boom"},
 	} {
 		var errOut bytes.Buffer
 		rc := &RunContext{SIGPIPEIgnored: tc.ignored, Stdio: Stdio{Err: &errOut}}

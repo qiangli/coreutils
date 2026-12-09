@@ -216,8 +216,7 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 	if err := out.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "cut: write error: %v\n", err)
-		status = 1
+		return tool.WriteFailure(rc, "cut", err)
 	}
 	return status
 }

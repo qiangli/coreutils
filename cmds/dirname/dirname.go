@@ -8,7 +8,6 @@
 package dirnamecmd
 
 import (
-	"fmt"
 	"io"
 	"strings"
 
@@ -48,8 +47,7 @@ func run(rc *tool.RunContext, args []string) int {
 			err = io.ErrShortWrite
 		}
 		if err != nil {
-			fmt.Fprintf(rc.Err, "dirname: write error: %v\n", err)
-			return 1
+			return tool.WriteFailure(rc, "dirname", err)
 		}
 	}
 	return 0

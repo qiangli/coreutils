@@ -342,7 +342,10 @@ func writeOutputf(rc *tool.RunContext, format string, args ...any) error {
 }
 
 func outputError(rc *tool.RunContext, err error) int {
-	fmt.Fprintf(rc.Err, "cmp: write error: %v\n", err)
+	status := tool.WriteFailure(rc, "cmp", err)
+	if tool.IsClosedPipeError(err) {
+		return status
+	}
 	return 2
 }
 

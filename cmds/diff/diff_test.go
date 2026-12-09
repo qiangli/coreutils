@@ -1046,3 +1046,25 @@ func TestMyersLargeSmoke(t *testing.T) {
 		t.Fatal("script does not cover inputs")
 	}
 }
+
+func TestDiffClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "a", "a\n")
+	writeFile(t, dir, "b", "b\n")
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{
+			Ctx:            context.Background(),
+			SIGPIPEIgnored: ignored,
+			Dir:            dir,
+			Stdio:          tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb},
+		}
+		code := cmd.Run(rc, []string{"a", "b"})
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "diff: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}
