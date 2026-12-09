@@ -97,8 +97,7 @@ func run(rc *tool.RunContext, args []string) int {
 
 func writeDirectory(rc *tool.RunContext, dir string) int {
 	if _, err := fmt.Fprintln(rc.Out, dir); err != nil {
-		_, _ = fmt.Fprintf(rc.Err, "pwd: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "pwd", err)
 	}
 	return 0
 }

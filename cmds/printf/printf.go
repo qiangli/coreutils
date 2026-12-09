@@ -71,8 +71,7 @@ func run(rc *tool.RunContext, args []string) int {
 		err = fmt.Errorf("short write")
 	}
 	if err != nil {
-		fmt.Fprintf(rc.Err, "%s: write error: %v\n", cmd.Name, err)
-		return 1
+		return tool.WriteFailure(rc, "printf", err)
 	}
 	if failed {
 		return 1

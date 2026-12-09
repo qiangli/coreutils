@@ -418,8 +418,7 @@ func emit(rc *tool.RunContext, e *terminfo.Entry, sp spec) int {
 	b.WriteString(cr)
 
 	if _, err := rc.Out.Write([]byte(b.String())); err != nil {
-		fmt.Fprintf(rc.Err, "tabs: write error: %v\n", err)
-		return exitError
+		return tool.WriteFailure(rc, "tabs", err)
 	}
 	return status
 }
