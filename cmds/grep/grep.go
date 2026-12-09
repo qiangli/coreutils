@@ -83,6 +83,8 @@ type grepper struct {
 	anyMatch   bool
 	anyErr     bool
 	outputErr  bool
+	closedPipe bool
+	pipeStatus int
 	listedWout bool
 	wroteGroup bool
 }
@@ -306,7 +308,7 @@ func run(rc *tool.RunContext, args []string) int {
 	}
 
 	for _, f := range files {
-		if g.quiet && g.anyMatch {
+		if g.closedPipe || (g.quiet && g.anyMatch) {
 			break
 		}
 		if f == "-" {
@@ -341,6 +343,9 @@ func run(rc *tool.RunContext, args []string) int {
 			continue
 		}
 		g.grepPath(full, f)
+	}
+	if g.closedPipe {
+		return g.pipeStatus
 	}
 	if em, ok := g.re.(interface{ Err() error }); ok && em.Err() != nil {
 		fmt.Fprintf(rc.Err, "%s: %v\n", cmd.Name, em.Err())
@@ -401,7 +406,8 @@ func (w grepOutput) Write(p []byte) (int, error) {
 	if err != nil && !w.g.outputErr {
 		w.g.outputErr = true
 		w.g.anyErr = true
-		fmt.Fprintf(w.g.rc.Err, "%s: write error: %s\n", cmd.Name, pathErrMsg(err))
+		w.g.pipeStatus = tool.WriteFailure(w.g.rc, cmd.Name, err)
+		w.g.closedPipe = tool.IsClosedPipeError(err)
 	}
 	return n, err
 }
@@ -859,7 +865,7 @@ func (g *grepper) walk(root, display string) {
 			return nil
 		}
 		g.grepPath(p, disp)
-		if g.quiet && g.anyMatch {
+		if g.closedPipe || (g.quiet && g.anyMatch) {
 			return fs.SkipAll
 		}
 		return nil
@@ -881,7 +887,7 @@ func (g *grepper) walkFollow(dir, display string, seen map[string]bool) {
 		return
 	}
 	for _, e := range ents {
-		if g.quiet && g.anyMatch {
+		if g.closedPipe || (g.quiet && g.anyMatch) {
 			return
 		}
 		p := filepath.Join(dir, e.Name())
@@ -1053,7 +1059,7 @@ func (g *grepper) searchStream(r io.Reader, name string) {
 		contextOutput := (g.before > 0 || g.after > 0) &&
 			!g.count && !g.filesWith && !g.filesWout && !g.onlyMatching
 		stopMatching := false
-		for sc.Scan() {
+		for !g.closedPipe && sc.Scan() {
 			lineNo++
 			line := sc.Text()
 			lineMatch, matchErr := false, error(nil)

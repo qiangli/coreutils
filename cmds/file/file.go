@@ -137,6 +137,9 @@ func runWithOpener(rc *tool.RunContext, args []string, open regularFileOpener) i
 			line = fmt.Sprintf("%s: %s\n", name, typ)
 		}
 		if err := writeAll(rc.Out, line); err != nil {
+			if tool.IsClosedPipeError(err) {
+				return tool.WriteFailure(rc, "file", err)
+			}
 			_, _ = fmt.Fprintf(rc.Err, "file: write error: %v\n", err)
 			return 1
 		}

@@ -64,6 +64,7 @@ type duRun struct {
 	excludes      []string
 	term          string
 	outputFailed  bool
+	closedPipe    bool
 }
 
 type derefMode int
@@ -283,6 +284,9 @@ func run(rc *tool.RunContext, args []string) int {
 	}
 	var grand duEntry
 	for _, op := range operands {
+		if d.closedPipe {
+			break
+		}
 		e, ok := d.walk(op, rc.Path(op), 0, nil)
 		if ok {
 			grand.size += e.size
@@ -382,6 +386,9 @@ func (d *duRun) walk(display, full string, depth int, rootDev *uint64) (duEntry,
 			d.exit = 1
 		}
 		for _, de := range ents {
+			if d.closedPipe {
+				break
+			}
 			e, _ := d.walk(joinDisplay(display, de.Name()), filepath.Join(full, de.Name()), depth+1, rootDev)
 			if !d.separateDirs || !e.dir {
 				total += e.size
@@ -461,8 +468,8 @@ func (d *duRun) writeOutput(s string) {
 		return
 	}
 	d.outputFailed = true
-	d.exit = 1
-	fmt.Fprintf(d.rc.Err, "du: write error: %s\n", errMsg(err))
+	d.exit = tool.WriteFailure(d.rc, "du", err)
+	d.closedPipe = tool.IsClosedPipeError(err)
 }
 
 func (d *duRun) fmtSize(n int64) string {

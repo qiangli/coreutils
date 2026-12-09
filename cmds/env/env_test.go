@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/qiangli/coreutils/tool"
 	"github.com/qiangli/bash/execbudget"
+	"github.com/qiangli/coreutils/tool"
 )
 
 type failingWriter struct{ err error }
@@ -283,7 +283,7 @@ func TestEnvWriteErrorDiagnostic(t *testing.T) {
 		Env: []string{"A=1"},
 		Stdio: tool.Stdio{
 			In:  strings.NewReader(""),
-			Out: failingWriter{err: os.ErrClosed},
+			Out: failingWriter{err: syscall.ENOSPC},
 			Err: &errb,
 		},
 	}
@@ -310,5 +310,20 @@ func TestEnvShortWriteDiagnostic(t *testing.T) {
 	}
 	if got := errb.String(); !strings.Contains(got, "env: write error: short write") {
 		t.Fatalf("short write stderr=%q", got)
+	}
+}
+
+func TestEnvClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var stderr bytes.Buffer
+		rc := &tool.RunContext{Ctx: t.Context(), Dir: t.TempDir(), Env: []string{"LC_ALL=C"}, SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{In: strings.NewReader("match\n"), Out: tool.ClosedPipeWriter{}, Err: &stderr}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || stderr.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, stderr.String())
+		}
+		if ignored && (code != 1 || !strings.HasPrefix(stderr.String(), "env: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a write diagnostic", code, stderr.String())
+		}
 	}
 }

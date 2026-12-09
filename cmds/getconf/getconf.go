@@ -82,6 +82,9 @@ func run(rc *tool.RunContext, args []string) int {
 				continue
 			}
 			if _, err := fmt.Fprintf(rc.Out, "%-32s %s\n", n, v); err != nil {
+				if tool.IsClosedPipeError(err) {
+					return tool.WriteFailure(rc, "getconf", err)
+				}
 				fmt.Fprintf(rc.Err, "getconf: write error: %v\n", err)
 				return 1
 			}
@@ -97,6 +100,9 @@ func run(rc *tool.RunContext, args []string) int {
 			return tool.UsageError(rc, cmd, "unknown variable %q", name)
 		}
 		if _, err := fmt.Fprintln(rc.Out, v); err != nil {
+			if tool.IsClosedPipeError(err) {
+				return tool.WriteFailure(rc, "getconf", err)
+			}
 			fmt.Fprintf(rc.Err, "getconf: write error: %v\n", err)
 			return 1
 		}
@@ -112,6 +118,9 @@ func run(rc *tool.RunContext, args []string) int {
 			return 1
 		}
 		if _, err := fmt.Fprintln(rc.Out, v); err != nil {
+			if tool.IsClosedPipeError(err) {
+				return tool.WriteFailure(rc, "getconf", err)
+			}
 			fmt.Fprintf(rc.Err, "getconf: write error: %v\n", err)
 			return 1
 		}

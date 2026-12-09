@@ -103,6 +103,9 @@ func (g *grepper) searchStreamLit(r io.Reader, name string) {
 			}
 			if region > 0 {
 				act := g.litChunk(buf[:region], name, binary, &selected, &lineNo)
+				if g.closedPipe {
+					return
+				}
 				dataLen = copy(buf, buf[region:dataLen])
 				if act == litReturn {
 					g.flushOut()

@@ -148,3 +148,18 @@ func TestEchoWriteError(t *testing.T) {
 		t.Fatalf("stderr=%q, want a write-error diagnostic", e.String())
 	}
 }
+
+func TestEchoClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var stderr bytes.Buffer
+		rc := &tool.RunContext{Ctx: t.Context(), Dir: t.TempDir(), Env: []string{"LC_ALL=C"}, SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{In: strings.NewReader("match\n"), Out: tool.ClosedPipeWriter{}, Err: &stderr}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || stderr.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, stderr.String())
+		}
+		if ignored && (code != 1 || !strings.HasPrefix(stderr.String(), "echo: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a write diagnostic", code, stderr.String())
+		}
+	}
+}

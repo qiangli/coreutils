@@ -120,6 +120,9 @@ func run(rc *tool.RunContext, args []string) int {
 			closer.Close()
 		}
 		if err != nil {
+			if tool.IsClosedPipeError(err) && tool.IsClosedPipeError(out.Flush()) {
+				return tool.WriteFailure(rc, "expand", err)
+			}
 			fmt.Fprintf(rc.Err, "expand: %s: %v\n", name, err)
 			status = 1
 			if posix {
@@ -128,6 +131,9 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 	if err := out.Flush(); err != nil {
+		if tool.IsClosedPipeError(err) {
+			return tool.WriteFailure(rc, "expand", err)
+		}
 		fmt.Fprintf(rc.Err, "expand: write error: %v\n", err)
 		return 1
 	}

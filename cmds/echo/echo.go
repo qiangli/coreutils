@@ -113,9 +113,7 @@ func writeOperands(rc *tool.RunContext, operands []string, escapes, noNewline bo
 		buf.WriteByte('\n')
 	}
 	if _, err := rc.Out.Write(buf.Bytes()); err != nil {
-		// GNU echo reports write errors and exits 1.
-		fmt.Fprintf(rc.Err, "echo: write error: %v\n", tool.SysErr(err))
-		return 1
+		return tool.WriteFailure(rc, "echo", err)
 	}
 	return 0
 }

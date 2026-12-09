@@ -116,15 +116,22 @@ func run(rc *tool.RunContext, args []string) int {
 			status = 1
 			continue
 		}
-		if err := fmtStream(r, out, opts); err != nil {
-			fmt.Fprintf(rc.Err, "fmt: %s: %v\n", name, err)
-			status = 1
-		}
+		err = fmtStream(r, out, opts)
 		if closer != nil {
 			closer.Close()
 		}
+		if err != nil {
+			if tool.IsClosedPipeError(err) && tool.IsClosedPipeError(out.Flush()) {
+				return tool.WriteFailure(rc, "fmt", err)
+			}
+			fmt.Fprintf(rc.Err, "fmt: %s: %v\n", name, err)
+			status = 1
+		}
 	}
 	if err := out.Flush(); err != nil {
+		if tool.IsClosedPipeError(err) {
+			return tool.WriteFailure(rc, "fmt", err)
+		}
 		fmt.Fprintf(rc.Err, "fmt: write error: %v\n", err)
 		return 1
 	}
