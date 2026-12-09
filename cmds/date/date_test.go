@@ -463,7 +463,7 @@ func TestDateWriteErrorDiagnostic(t *testing.T) {
 		out  io.Writer
 		want string
 	}{
-		{"error", failingWriter{err: os.ErrClosed}, "date: write error:"},
+		{"error", failingWriter{err: os.ErrPermission}, "date: write error:"},
 		{"short", shortWriter{}, io.ErrShortWrite.Error()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -495,6 +495,24 @@ func TestDateHelp(t *testing.T) {
 	for _, hidden := range []string{"rfc-822", "rfc-2822", "uct"} {
 		if strings.Contains(out, "--"+hidden) {
 			t.Errorf("--help contains hidden alias %q in %q", hidden, out)
+		}
+	}
+}
+
+func TestDateClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{
+			Ctx:            context.Background(),
+			SIGPIPEIgnored: ignored,
+			Stdio:          tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb},
+		}
+		code := cmd.Run(rc, []string{"+%Y"})
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "date: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
 		}
 	}
 }

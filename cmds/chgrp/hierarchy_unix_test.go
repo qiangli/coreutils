@@ -660,3 +660,27 @@ func TestChgrpOutputFailureSetsStatusAndContinues(t *testing.T) {
 		})
 	}
 }
+
+func TestChgrpClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	recordChanges(t)
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{
+			Ctx:            context.Background(),
+			SIGPIPEIgnored: ignored,
+			Dir:            dir,
+			Stdio:          tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb},
+		}
+		code := cmd.Run(rc, []string{"-v", currentGroup(t), "file"})
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "chgrp: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}

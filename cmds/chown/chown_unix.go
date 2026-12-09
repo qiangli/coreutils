@@ -97,9 +97,10 @@ func chownTree(rc *tool.RunContext, root, display string, opts chownOpts, output
 				// writer that has already failed and report the error once.
 				if !rc.DryRun() && !*outputFailed {
 					if err := chownVerbose(rc.Out, name, changed, opts); err != nil {
-						fmt.Fprintf(rc.Err, "chown: write error: %v\n", err)
 						*outputFailed = true
-						ok = false
+						if tool.WriteFailure(rc, "chown", err) != 0 {
+							ok = false
+						}
 					}
 				}
 			}

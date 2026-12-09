@@ -122,10 +122,11 @@ func run(rc *tool.RunContext, args []string) int {
 	defer paths.close()
 	status := dispatch(brc, paths, &opts, operands[0], operands[1])
 	if err := bw.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "diff: write error: %v\n", err)
-		if status < 2 {
-			status = 2
+		writeStatus := tool.WriteFailure(rc, "diff", err)
+		if tool.IsClosedPipeError(err) {
+			return writeStatus
 		}
+		return 2
 	}
 	return status
 }

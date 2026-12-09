@@ -278,3 +278,25 @@ func TestCmpHelpVersion(t *testing.T) {
 		t.Errorf("--version: code=%d out=%q", code, out)
 	}
 }
+
+func TestCmpClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "a", "a")
+	writeFile(t, dir, "b", "b")
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{
+			Ctx:            context.Background(),
+			SIGPIPEIgnored: ignored,
+			Dir:            dir,
+			Stdio:          tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb},
+		}
+		code := cmd.Run(rc, []string{"a", "b"})
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "cmp: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}

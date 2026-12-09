@@ -96,9 +96,10 @@ func chgrpTree(rc *tool.RunContext, root, display string, opts chgrpOpts, output
 				// writer that has already failed and report the error once.
 				if !*outputFailed {
 					if err := chgrpVerbose(rc.Out, name, changed, held, opts); err != nil {
-						fmt.Fprintf(rc.Err, "chgrp: write error: %v\n", err)
 						*outputFailed = true
-						ok = false
+						if tool.WriteFailure(rc, "chgrp", err) != 0 {
+							ok = false
+						}
 					}
 				}
 			}

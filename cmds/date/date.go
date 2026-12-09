@@ -202,8 +202,7 @@ func writeOutput(rc *tool.RunContext, s string) int {
 		err = io.ErrShortWrite
 	}
 	if err != nil {
-		fmt.Fprintf(rc.Err, "date: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "date", err)
 	}
 	return 0
 }

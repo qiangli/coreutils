@@ -54,12 +54,12 @@ func TestCmpPOSIXOperandGrammarAndOutputErrors(t *testing.T) {
 	var errb bytes.Buffer
 	rc := &tool.RunContext{
 		Ctx: context.Background(), Dir: dir,
-		Stdio: tool.Stdio{In: strings.NewReader(""), Out: cmpFailWriter{errors.New("broken pipe")}, Err: &errb},
+		Stdio: tool.Stdio{In: strings.NewReader(""), Out: cmpFailWriter{errors.New("output unavailable")}, Err: &errb},
 	}
 	if code := cmd.Run(rc, []string{"a", "b"}); code != 2 {
 		t.Fatalf("write failure exit = %d, want 2", code)
 	}
-	if got := errb.String(); !strings.Contains(got, "cmp: write error: broken pipe") {
+	if got := errb.String(); !strings.Contains(got, "cmp: write error: output unavailable") {
 		t.Fatalf("write failure diagnostic = %q", got)
 	}
 

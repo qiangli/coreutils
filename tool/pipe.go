@@ -37,7 +37,7 @@ func WriteFailure(rc *RunContext, prog string, err error) int {
 	if IsClosedPipeError(err) && !rc.SIGPIPEIgnored {
 		return 0
 	}
-	fmt.Fprintf(rc.Err, "%s: write error: %v\n", prog, SysErr(err))
+	fmt.Fprintf(rc.Err, "%s: write error: %v\n", prog, err)
 	return 1
 }
 
