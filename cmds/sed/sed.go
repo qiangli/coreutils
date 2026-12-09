@@ -34,7 +34,7 @@ import (
 
 var cmd = &tool.Tool{
 	Name:     "sed",
-	Synopsis: "Stream editor with GNU addr,+N ranges and in-place editing.",
+	Synopsis: "Stream editor with GNU addr,+N and 0,/regexp/ ranges and in-place editing.",
 	Usage:    "sed [-nErs] [-e SCRIPT]... [-f FILE]... [-i[SUFFIX]] [SCRIPT] [FILE...]",
 }
 

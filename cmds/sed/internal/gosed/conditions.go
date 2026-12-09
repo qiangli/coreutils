@@ -12,6 +12,12 @@ type condition interface {
 }
 
 // -----------------------------------------------------
+// nevercond is the start of a 0,/regexp/ range: the range is active before
+// line 1 and, once ended, never starts again.
+type nevercond struct{}
+
+func (nevercond) isMet(*vm) (bool, error) { return false, nil }
+
 type numbercond int // for matching line number conditions
 
 func (n numbercond) isMet(svm *vm) (bool, error) {

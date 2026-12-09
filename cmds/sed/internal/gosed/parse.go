@@ -122,7 +122,7 @@ func parse_toplevel(ps *parseState) {
 			if err != nil {
 				ps.err = fmt.Errorf("Bad number <%s> %v", tok.args[0], &tok.location)
 			} else if n == 0 {
-				ps.err = fmt.Errorf("Address 0 is not a positive line number %v", &tok.location)
+				compile_zero(ps, tok)
 				break
 			}
 			compile_cond(ps, numbercond(n))
@@ -205,10 +205,9 @@ func compile_twocond(ps *parseState, c1 condition) {
 		n, err := strconv.Atoi(tok.args[0])
 		if err != nil {
 			ps.err = fmt.Errorf("Bad number <%s> %v", tok.args[0], &tok.location)
-		} else if n == 0 {
-			ps.err = fmt.Errorf("Address 0 is not a positive line number %v", &tok.location)
-			break
 		}
+		// GNU accepts a second address of 0: like any number at or before
+		// the line that starts the range, it selects that one line.
 		c2 = numbercond(n)
 	case tok_RELNUM:
 		n, err := strconv.Atoi(tok.args[0])
@@ -232,10 +231,45 @@ func compile_twocond(ps *parseState, c1 condition) {
 	if ps.err != nil {
 		return
 	}
+	compile_range(ps, c1, c2, false)
+}
 
+// compile_zero compiles GNU's 0,/regexp/ address: a range that is already
+// active before line 1, so the regexp can end it on line 1 itself. Address
+// 0 is valid only there, as in GNU sed.
+func compile_zero(ps *parseState, zero *token) {
+	invalid := func() {
+		ps.err = fmt.Errorf("invalid usage of line address 0 %v: 0 only starts a 0,/regexp/ range; use 1 to address the first line", &zero.location)
+	}
+	tok, ok := mustGetToken(ps)
+	if !ok {
+		return
+	}
+	if tok.typ != tok_COMMA {
+		invalid()
+		return
+	}
+	if tok, ok = mustGetToken(ps); !ok {
+		return
+	}
+	if tok.typ != tok_RX {
+		invalid()
+		return
+	}
+	var end condition
+	if end, ps.err = newRECondition(ps.opts, tok.args[0], ps.lastRE, &tok.location); ps.err != nil {
+		return
+	}
+	ps.rememberRE(tok.args[0])
+	compile_range(ps, nevercond{}, end, true)
+}
+
+// compile_range compiles what follows a two-address range: an optional '!'
+// and the command or block. on starts the range already active (0,/re/).
+func compile_range(ps *parseState, c1, c2 condition, on bool) {
 	// now, we need to get the next token to determine if we're inverting
 	// the condition...
-	tok, ok = mustGetToken(ps)
+	tok, ok := mustGetToken(ps)
 	if !ok {
 		return
 	}
@@ -247,6 +281,7 @@ func compile_twocond(ps *parseState, c1 condition) {
 			return
 		}
 		tc := newTwoCond(c1, c2, 0, len(ps.ins)+1)
+		tc.isOn = on
 		ps.ins = append(ps.ins, tc.run)
 		compile_block(ps, tok)
 		tc.metloc = len(ps.ins)
@@ -255,10 +290,12 @@ func compile_twocond(ps *parseState, c1 condition) {
 		// it has to be able to talk to the condition
 		// to know when it's the last line of the change
 		tc := newTwoCond(c1, c2, len(ps.ins)+1, 0)
+		tc.isOn = on
 		ps.ins = append(ps.ins, tc.run, cmd_newChanger(tok.args[0], tc))
 		tc.unmetloc = len(ps.ins)
 	default:
 		tc := newTwoCond(c1, c2, len(ps.ins)+1, 0)
+		tc.isOn = on
 		ps.ins = append(ps.ins, tc.run)
 		compile_block(ps, tok)
 		tc.unmetloc = len(ps.ins)

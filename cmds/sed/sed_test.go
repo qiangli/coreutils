@@ -324,6 +324,69 @@ func TestSedNumericRangeEndingAtOrBeforeStart(t *testing.T) {
 	}
 }
 
+// GNU sed's 0,/regexp/ is a range already active before line 1, so the
+// regexp can end it on line 1; 0 is valid only there. A second address of 0
+// selects the one line that starts the range. Expected values match GNU sed
+// 4.10 as documented in its manual (Addresses: 0,/regexp/).
+func TestSedZeroAddress(t *testing.T) {
+	for _, tc := range []struct {
+		name, in, want string
+		args           []string
+	}{
+		{"ends on line 1", "a\nb\na\n", "X\nb\na\n", []string{"0,/a/s//X/"}},
+		{"1,/re/ still tests the end from line 2", "a\nb\na\n", "X\nX\nX\n", []string{"1,/a/s/./X/"}},
+		{"runs until the end matches", "a\nb\nc\n", "c\n", []string{"0,/b/d"}},
+		{"negated", "a\nb\n", "a\n", []string{"0,/a/!d"}},
+		{"change at range end", "a\nb\nc\n", "Z\nc\n", []string{"0,/b/c\\\nZ"}},
+		{"block", "a\nb\n", "a\na\n", []string{"-n", "0,/a/{p;p}"}},
+		{"no match keeps the range open", "b\nc\n", "b\nc\n", []string{"-n", "0,/a/p"}},
+		{"ERE", "a\nb\nc\n", "X\nb\nc\n", []string{"-E", "0,/a|b/s//X/"}},
+		{"second address 0 after line 1", "a\nb\nc\n", "a\n", []string{"-n", "1,0p"}},
+		{"second address 0 after line 2", "a\nb\nc\n", "b\n", []string{"-n", "2,0p"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, errOut, code := runSed(t, tc.in, tc.args...)
+			if code != 0 || out != tc.want {
+				t.Fatalf("sed %q = %q (exit %d, %s), want %q", tc.args, out, code, errOut, tc.want)
+			}
+		})
+	}
+	for _, script := range []string{"0p", "0,3p", "0,$p", "0,+1p", "0!p"} {
+		_, errOut, code := runSed(t, "a\n", "-n", script)
+		if code != 2 || !strings.Contains(errOut, "invalid usage of line address 0") || !strings.Contains(errOut, "use 1") {
+			t.Errorf("sed -n %q: exit %d, %q; want exit 2 naming the fix", script, code, errOut)
+		}
+	}
+}
+
+func TestSedZeroAddressPerFile(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"x1": "a\nb\n", "x2": "a\nc\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		want string
+		args []string
+	}{
+		{"X\nb\na\nc\n", []string{"0,/a/s//X/", "x1", "x2"}},
+		{"X\nb\nX\nc\n", []string{"-s", "0,/a/s//X/", "x1", "x2"}},
+	} {
+		if out, errOut, code := runSedInDir(t, dir, "", tc.args...); code != 0 || out != tc.want {
+			t.Errorf("sed %q = %q (exit %d, %s), want %q", tc.args, out, code, errOut, tc.want)
+		}
+	}
+	if _, errOut, code := runSedInDir(t, dir, "", "-i", "0,/a/s//X/", "x1", "x2"); code != 0 {
+		t.Fatalf("sed -i: exit %d %s", code, errOut)
+	}
+	for _, name := range []string{"x1", "x2"} {
+		if b, _ := os.ReadFile(filepath.Join(dir, name)); !strings.HasPrefix(string(b), "X\n") {
+			t.Errorf("sed -i %s = %q, want the first line replaced", name, b)
+		}
+	}
+}
+
 func TestSedRelativeRangeAddress(t *testing.T) {
 	cases := []struct {
 		name   string
