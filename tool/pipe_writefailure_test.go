@@ -34,6 +34,11 @@ func TestWriteFailure(t *testing.T) {
 			t.Errorf("%s: stderr = %q, want %q", tc.name, got, tc.stderr)
 		}
 	}
+	// A caller that formats with SysErr (echo) still gets the closed-pipe rule.
+	var quiet bytes.Buffer
+	if code := WriteFailure(&RunContext{Stdio: Stdio{Err: &quiet}}, "echo", SysErr(io.ErrClosedPipe)); code != 0 || quiet.Len() != 0 {
+		t.Fatalf("SysErr-wrapped closed pipe: code=%d stderr=%q", code, quiet.String())
+	}
 	if _, err := (ClosedPipeWriter{}).Write([]byte("x")); !IsClosedPipeError(err) {
 		t.Fatalf("ClosedPipeWriter error = %v", err)
 	}
