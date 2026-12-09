@@ -53,6 +53,21 @@ func TestUnameDefaultIsKernelName(t *testing.T) {
 	}
 }
 
+func TestUnameClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Dir: t.TempDir(), SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "uname: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}
+
 func TestCleanUnameFieldPreservesKernelVersionSpacing(t *testing.T) {
 	const raw = "#142-Ubuntu Wed Sep  2 14:24:27 UTC 2026"
 	if got := cleanUnameField(raw); got != raw {

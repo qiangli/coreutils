@@ -47,6 +47,21 @@ func TestWcStdin(t *testing.T) {
 	}
 }
 
+func TestWCClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Dir: t.TempDir(), SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{In: strings.NewReader("word\n"), Out: tool.ClosedPipeWriter{}, Err: &errb}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "wc: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}
+
 func TestWcFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "f", "hello\n") // 6 bytes -> width 1

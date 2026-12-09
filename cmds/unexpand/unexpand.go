@@ -162,8 +162,7 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 	if err := out.Flush(); err != nil {
-		fmt.Fprintf(rc.Err, "unexpand: write error: %v\n", err)
-		return 1
+		return tool.WriteFailure(rc, "unexpand", err)
 	}
 	return status
 }

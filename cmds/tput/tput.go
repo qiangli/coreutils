@@ -113,7 +113,10 @@ func run(rc *tool.RunContext, args []string) int {
 		// An SVr4 tput operand rather than a capability: it reports the
 		// entry's description field.
 		if _, err := fmt.Fprintln(rc.Out, e.LongName()); err != nil {
-			fmt.Fprintf(rc.Err, "tput: write error: %v\n", err)
+			status := tool.WriteFailure(rc, "tput", err)
+			if tool.IsClosedPipeError(err) {
+				return status
+			}
 			return exitError
 		}
 		return exitOK
@@ -174,7 +177,10 @@ func emitCapability(rc *tool.RunContext, e *terminfo.Entry, capName string, parm
 			return exitAbsent
 		}
 		if _, err := fmt.Fprintln(rc.Out, v); err != nil {
-			fmt.Fprintf(rc.Err, "tput: write error: %v\n", err)
+			status := tool.WriteFailure(rc, "tput", err)
+			if tool.IsClosedPipeError(err) {
+				return status
+			}
 			return exitError
 		}
 		return exitOK
@@ -190,7 +196,10 @@ func emitCapability(rc *tool.RunContext, e *terminfo.Entry, capName string, parm
 			return exitError
 		}
 		if _, err := rc.Out.Write([]byte(out)); err != nil {
-			fmt.Fprintf(rc.Err, "tput: write error: %v\n", err)
+			status := tool.WriteFailure(rc, "tput", err)
+			if tool.IsClosedPipeError(err) {
+				return status
+			}
 			return exitError
 		}
 		return exitOK
@@ -298,7 +307,10 @@ func emitStartup(rc *tool.RunContext, e *terminfo.Entry, isReset bool) int {
 		return exitOK
 	}
 	if _, err := rc.Out.Write([]byte(b.String())); err != nil {
-		fmt.Fprintf(rc.Err, "tput: write error: %v\n", err)
+		status := tool.WriteFailure(rc, "tput", err)
+		if tool.IsClosedPipeError(err) {
+			return status
+		}
 		return exitError
 	}
 	return exitOK

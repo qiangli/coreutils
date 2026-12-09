@@ -39,8 +39,8 @@ func runYes(t *testing.T, ctx context.Context, w interface{ Write([]byte) (int, 
 func TestYesDefault(t *testing.T) {
 	w := &limitWriter{n: 1}
 	stderr, code := runYes(t, context.Background(), w)
-	if code != 1 || stderr != "" {
-		t.Fatalf("code=%d stderr=%q, want quiet exit 1 on write error", code, stderr)
+	if code != 0 || stderr != "" {
+		t.Fatalf("code=%d stderr=%q, want quiet exit 0 on closed pipe", code, stderr)
 	}
 	out := w.buf.String()
 	if !strings.HasPrefix(out, "y\ny\n") {
@@ -53,11 +53,26 @@ func TestYesDefault(t *testing.T) {
 	}
 }
 
+func TestYesClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		var errb bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Dir: t.TempDir(), SIGPIPEIgnored: ignored,
+			Stdio: tool.Stdio{Out: tool.ClosedPipeWriter{}, Err: &errb}}
+		code := cmd.Run(rc, nil)
+		if !ignored && (code != 0 || errb.Len() != 0) {
+			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
+		}
+		if ignored && (code != 1 || !strings.Contains(errb.String(), "yes: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		}
+	}
+}
+
 func TestYesOperands(t *testing.T) {
 	w := &limitWriter{n: 1}
 	_, code := runYes(t, context.Background(), w, "hello", "world")
-	if code != 1 {
-		t.Fatalf("code=%d, want 1", code)
+	if code != 0 {
+		t.Fatalf("code=%d, want 0", code)
 	}
 	if !strings.HasPrefix(w.buf.String(), "hello world\nhello world\n") {
 		t.Errorf("output %q does not repeat \"hello world\"", w.buf.String()[:min(40, w.buf.Len())])
