@@ -1,0 +1,40 @@
+package tool
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// A closed reader ends quietly unless SIGPIPE is ignored; any other write
+// error is always reported.
+func TestWriteFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		err     error
+		ignored bool
+		code    int
+		stderr  string
+	}{
+		{"closed pipe", io.ErrClosedPipe, false, 0, ""},
+		{"EPIPE", syscall.EPIPE, false, 0, ""},
+		{"closed pipe, SIGPIPE ignored", io.ErrClosedPipe, true, 1, "yes: write error:"},
+		{"disk full", syscall.ENOSPC, false, 1, "yes: write error:"},
+		{"other", errors.New("boom"), false, 1, "yes: write error: Boom"},
+	} {
+		var errOut bytes.Buffer
+		rc := &RunContext{SIGPIPEIgnored: tc.ignored, Stdio: Stdio{Err: &errOut}}
+		if code := WriteFailure(rc, "yes", tc.err); code != tc.code {
+			t.Errorf("%s: code = %d, want %d", tc.name, code, tc.code)
+		}
+		if got := errOut.String(); (tc.stderr == "") != (got == "") || !strings.Contains(got, tc.stderr) {
+			t.Errorf("%s: stderr = %q, want %q", tc.name, got, tc.stderr)
+		}
+	}
+	if _, err := (ClosedPipeWriter{}).Write([]byte("x")); !IsClosedPipeError(err) {
+		t.Fatalf("ClosedPipeWriter error = %v", err)
+	}
+}
