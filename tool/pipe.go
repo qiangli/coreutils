@@ -37,11 +37,17 @@ func IsClosedPipeError(err error) bool {
 // while SIGPIPE is ignored, is reported as "PROG: write error: ERR" with
 // status 1.
 func WriteFailure(rc *RunContext, prog string, err error) int {
+	return WriteFailureStatus(rc, prog, err, 1)
+}
+
+// WriteFailureStatus applies WriteFailure's SIGPIPE policy with the applet's
+// exit status for a reported output error.
+func WriteFailureStatus(rc *RunContext, prog string, err error, status int) int {
 	if IsClosedPipeError(err) && !rc.SIGPIPEIgnored {
 		return 0
 	}
 	fmt.Fprintf(rc.Err, "%s: write error: %v\n", prog, err)
-	return 1
+	return status
 }
 
 // ClosedPipeWriter is a writer whose reader has gone away: every write fails

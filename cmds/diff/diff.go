@@ -124,10 +124,7 @@ func run(rc *tool.RunContext, args []string) int {
 	if err := bw.Flush(); err != nil {
 		// Status 1 means "files differ", so a write error (also a closed
 		// pipe while SIGPIPE is ignored) is trouble: status 2.
-		if tool.WriteFailure(rc, "diff", err) == 0 {
-			return 0
-		}
-		return 2
+		return tool.WriteFailureStatus(rc, "diff", err, 2)
 	}
 	return status
 }

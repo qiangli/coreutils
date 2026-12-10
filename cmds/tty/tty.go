@@ -72,10 +72,7 @@ func run(rc *tool.RunContext, args []string) int {
 		if err != nil {
 			// Status 1 means "not a tty", so a write error (also a closed
 			// pipe while SIGPIPE is ignored) is the GNU write-error status 3.
-			if tool.WriteFailure(rc, "tty", err) == 0 {
-				return 0
-			}
-			return 3
+			return tool.WriteFailureStatus(rc, "tty", err, 3)
 		}
 	}
 	if isTTY {
