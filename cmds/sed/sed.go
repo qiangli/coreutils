@@ -9,7 +9,7 @@
 // :label, a, i, c, r, w, q, = and address ranges.
 //
 // Flags: -n (suppress auto-print), -e SCRIPT, -f FILE, -E/-r (ERE), -s (treat
-// files separately), -i[SUFFIX] (edit in place). Unsupported flags fail loudly.
+// files separately), `-i[SUFFIX]` / `-i ”` (edit in place). Unsupported flags fail loudly.
 package sedcmd
 
 import (
@@ -28,28 +28,21 @@ import (
 	"github.com/qiangli/coreutils/pkg/collate"
 	"github.com/qiangli/coreutils/pkg/ctype"
 	"github.com/qiangli/coreutils/pkg/locale"
-	"github.com/qiangli/coreutils/pkg/nudge"
 	"github.com/qiangli/coreutils/tool"
 )
 
 var cmd = &tool.Tool{
 	Name:     "sed",
-	Synopsis: "Stream editor with GNU addr,+N and 0,/regexp/ ranges and in-place editing.",
-	Usage:    "sed [-nErs] [-e SCRIPT]... [-f FILE]... [-i[SUFFIX]] [SCRIPT] [FILE...]",
+	Synopsis: "Stream editor with GNU first~step, addr,+N, and 0,/regexp/ addresses and in-place editing.",
+	Usage:    "sed [-nErs] [-e SCRIPT]... [-f FILE]... [-i[SUFFIX] | -i ''] [SCRIPT] [FILE...]",
 }
 
 func init() { cmd.Run = run; tool.Register(cmd) }
 
 func run(rc *tool.RunContext, args []string) int {
-	// A failed sed is where a BSD idiom shows up (`sed -i ''` leaves the
-	// real script read as a filename). Hint on the ERROR PATH only.
-	code := runCommandWithLocales(rc, args, openCType, func(name string) (collateProvider, error) {
+	return runCommandWithLocales(rc, args, openCType, func(name string) (collateProvider, error) {
 		return collate.OpenEnv(locale.StoreEnvAt(rc.Env, rc.Path), name)
 	})
-	if code != 0 {
-		nudge.OnFailure(rc.Err, append([]string{cmd.Name}, args...), rc.Env)
-	}
-	return code
 }
 
 func runCommand(rc *tool.RunContext, args []string) int {
@@ -404,13 +397,19 @@ func hasHelpFlag(args []string) bool {
 	return false
 }
 
-// extractInPlace recognizes GNU's optional-argument spellings. A short
-// optional argument must be attached: "-i .bak" means no backup suffix and
-// leaves ".bak" as an operand, while "-i.bak" supplies the suffix.
+// extractInPlace recognizes GNU's optional-argument spellings (-i, -iSUFFIX,
+// --in-place, --in-place=SUFFIX) and BSD/macOS's separate empty-suffix form
+// (`-i ”`, or `-<flags>i ”`). On macOS, -i requires a suffix argument, so an
+// empty argument immediately following bare -i is consumed as the empty backup
+// suffix rather than left as an operand; non-empty separate arguments stay
+// untouched so GNU `sed -i EXPR FILE` and `sed -i -e EXPR FILE` keep working.
+// Option scanning stops at `--` or the first non-option operand, matching
+// POSIX utility syntax and fs.SetInterspersed(false).
 func extractInPlace(args []string) (filtered []string, changed bool, suffix string) {
 	filtered = make([]string, 0, len(args))
-	for i, arg := range args {
-		if arg == "--" {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" || arg == "-" || !strings.HasPrefix(arg, "-") {
 			filtered = append(filtered, args[i:]...)
 			break
 		}
@@ -425,14 +424,34 @@ func extractInPlace(args []string) (filtered []string, changed bool, suffix stri
 				continue
 			}
 			filtered = append(filtered, arg)
-			continue
+			if !hasValue && name != "" && (strings.HasPrefix("expression", name) || strings.HasPrefix("file", name)) && i+1 < len(args) {
+				i++
+				filtered = append(filtered, args[i])
+			}
+		case arg == "-e" || arg == "-f":
+			filtered = append(filtered, arg)
+			if i+1 < len(args) {
+				i++
+				filtered = append(filtered, args[i])
+			}
 		case arg == "-i":
 			changed, suffix = true, ""
-			continue
+			if i+1 < len(args) && args[i+1] == "" {
+				i++
+			}
 		case len(arg) > 2 && arg[0] == '-' && arg[1] != '-':
 			cluster := arg[1:]
 			pos := strings.IndexByte(cluster, 'i')
-			if pos < 0 || strings.ContainsAny(cluster[:pos], "ef") {
+			efPos := strings.IndexAny(cluster, "ef")
+			if efPos >= 0 && (pos < 0 || efPos < pos) {
+				filtered = append(filtered, arg)
+				if efPos == len(cluster)-1 && i+1 < len(args) {
+					i++
+					filtered = append(filtered, args[i])
+				}
+				continue
+			}
+			if pos < 0 {
 				filtered = append(filtered, arg)
 				continue
 			}
@@ -440,7 +459,9 @@ func extractInPlace(args []string) (filtered []string, changed bool, suffix stri
 			if pos > 0 {
 				filtered = append(filtered, "-"+cluster[:pos])
 			}
-			continue
+			if pos == len(cluster)-1 && i+1 < len(args) && args[i+1] == "" {
+				i++
+			}
 		default:
 			filtered = append(filtered, arg)
 		}

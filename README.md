@@ -142,7 +142,7 @@ Every tool in this repo follows the same rules:
   into `tool/`'s registry; `cmds/all` pulls in the required set, and yoke's
   `cmds/all` adds the rest of the userland on top. Agent-traffic compatibility includes GNU grep
   `-A`/`-B`/`-C` context and ordered `--include` filtering, plus sed
-  `addr,+N` and `0,/regexp/` ranges and `-i[SUFFIX]` in-place editing.
+  `first~step`, `addr,+N`, and `0,/regexp/` addresses and `-i[SUFFIX]` / `-i ''` in-place editing.
 - `tool/` — the framework: registry + per-invocation RunContext
   (stdio, working directory, environment — tools never touch process
   globals) + strict GNU-style flags with automatic `--help`/`--version`.

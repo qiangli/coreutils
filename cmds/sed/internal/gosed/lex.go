@@ -41,6 +41,7 @@ const (
 	tok_CHANGE
 	tok_LABEL
 	tok_RELNUM
+	tok_TILDE
 )
 
 type token struct {
@@ -539,6 +540,8 @@ func lex(r *bufio.Reader, ch chan<- *token, errch chan<- error) {
 			ch <- &token{topLoc, tok_EOL, cur, nil}
 		case ',':
 			ch <- &token{topLoc, tok_COMMA, cur, nil}
+		case '~':
+			ch <- &token{topLoc, tok_TILDE, cur, nil}
 		case '+':
 			next, _, nextErr := rdr.ReadRune()
 			if nextErr != nil || !unicode.IsDigit(next) {

@@ -121,11 +121,11 @@ func parse_toplevel(ps *parseState) {
 			n, err := strconv.Atoi(tok.args[0])
 			if err != nil {
 				ps.err = fmt.Errorf("Bad number <%s> %v", tok.args[0], &tok.location)
-			} else if n == 0 {
-				compile_zero(ps, tok)
 				break
 			}
-			compile_cond(ps, numbercond(n))
+			compile_num(ps, tok, n)
+		case tok_TILDE:
+			ps.err = fmt.Errorf("invalid usage of ~N as first address %v: write first~step with a starting line number (for example 0~2p or 1~2p)", &tok.location)
 		case tok_DOLLAR:
 			compile_cond(ps, eofcond{})
 		case tok_RX:
@@ -168,11 +168,15 @@ func compile_cond(ps *parseState, c condition) {
 	if !ok {
 		return
 	}
+	compile_cond_tok(ps, c, tok)
+}
 
+func compile_cond_tok(ps *parseState, c condition, tok *token) {
 	switch tok.typ {
 	case tok_COMMA:
 		compile_twocond(ps, c)
 	case tok_BANG:
+		var ok bool
 		tok, ok = mustGetToken(ps)
 		if !ok {
 			return
@@ -234,26 +238,62 @@ func compile_twocond(ps *parseState, c1 condition) {
 	compile_range(ps, c1, c2, false)
 }
 
-// compile_zero compiles GNU's 0,/regexp/ address: a range that is already
-// active before line 1, so the regexp can end it on line 1 itself. Address
-// 0 is valid only there, as in GNU sed.
-func compile_zero(ps *parseState, zero *token) {
-	invalid := func() {
-		ps.err = fmt.Errorf("invalid usage of line address 0 %v: 0 only starts a 0,/regexp/ range; use 1 to address the first line", &zero.location)
-	}
-	tok, ok := mustGetToken(ps)
+func invalidZeroAddress(ps *parseState, loc *location) {
+	ps.err = fmt.Errorf("invalid usage of line address 0 %v: 0 only starts a 0,/regexp/ range or a 0~step address with step > 0; use 1 to address the first line", loc)
+}
+
+// compile_num compiles a numeric first address: plain N, GNU's first~step
+// stepping address, or GNU's 0,/regexp/ range (the only non-step use of 0).
+func compile_num(ps *parseState, firstTok *token, first int) {
+	next, ok := mustGetToken(ps)
 	if !ok {
 		return
 	}
-	if tok.typ != tok_COMMA {
-		invalid()
+	if next.typ == tok_TILDE {
+		stepTok, ok := mustGetToken(ps)
+		if !ok {
+			return
+		}
+		if stepTok.typ != tok_NUM {
+			ps.err = fmt.Errorf("expected a step number after '~' %v: write first~step (for example 1~2p, or 1p without '~')", &next.location)
+			return
+		}
+		step, err := strconv.Atoi(stepTok.args[0])
+		if err != nil {
+			ps.err = fmt.Errorf("Bad number <%s> %v: step must be a non-negative integer in first~step", stepTok.args[0], &stepTok.location)
+			return
+		}
+		if first == 0 && step == 0 {
+			invalidZeroAddress(ps, &firstTok.location)
+			return
+		}
+		if step == 0 {
+			compile_cond(ps, numbercond(first))
+			return
+		}
+		compile_cond(ps, stepcond{first: first, step: step})
 		return
 	}
+	if first == 0 {
+		compile_zero(ps, firstTok, next)
+		return
+	}
+	compile_cond_tok(ps, numbercond(first), next)
+}
+
+// compile_zero compiles GNU's 0,/regexp/ address: a range that is already
+// active before line 1, so the regexp can end it on line 1 itself.
+func compile_zero(ps *parseState, zero *token, tok *token) {
+	if tok.typ != tok_COMMA {
+		invalidZeroAddress(ps, &zero.location)
+		return
+	}
+	var ok bool
 	if tok, ok = mustGetToken(ps); !ok {
 		return
 	}
 	if tok.typ != tok_RX {
-		invalid()
+		invalidZeroAddress(ps, &zero.location)
 		return
 	}
 	var end condition
@@ -312,6 +352,8 @@ func compile_block(ps *parseState, cmd *token) {
 		parse_toplevel(ps)
 	case tok_CMD, tok_CHANGE:
 		compile_cmd(ps, cmd)
+	case tok_TILDE:
+		ps.err = fmt.Errorf("Unknown command '~' %v: '~' only forms a numeric first~step address (for example 1~2p)", &cmd.location)
 	default:
 		ps.err = fmt.Errorf("Unexpected token '%c' at start of block  %v", cmd.letter, &cmd.location)
 	}

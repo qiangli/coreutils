@@ -387,6 +387,86 @@ func TestSedZeroAddressPerFile(t *testing.T) {
 	}
 }
 
+func TestSedStepAddress(t *testing.T) {
+	const ten = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n"
+	for _, tc := range []struct {
+		name, in, want string
+		args           []string
+	}{
+		{"0~2p three lines", "a\nb\nc\n", "b\n", []string{"-n", "0~2p"}},
+		{"0~4p every fourth line", ten, "4\n8\n", []string{"-n", "0~4p"}},
+		{"1~2p odd lines", "1\n2\n3\n4\n5\n", "1\n3\n5\n", []string{"-n", "1~2p"}},
+		{"2~3p from second every third", "1\n2\n3\n4\n5\n6\n7\n8\n", "2\n5\n8\n", []string{"-n", "2~3p"}},
+		{"5~2p starts at first not earlier congruence", "1\n2\n3\n4\n5\n6\n7\n8\n", "5\n7\n", []string{"-n", "5~2p"}},
+		{"2~0p step zero selects first only", "a\nb\nc\n", "b\n", []string{"-n", "2~0p"}},
+		{"0~2d deletes even lines", "a\nb\nc\nd\n", "a\nc\n", []string{"0~2d"}},
+		{"2~3d deletes stepped lines", "1\n2\n3\n4\n5\n6\n", "1\n3\n4\n6\n", []string{"2~3d"}},
+		{"0~2s substitutes even lines", "a\nb\nc\nd\n", "a\nX\nc\nX\n", []string{"0~2s/./X/"}},
+		{"2~3s substitutes stepped lines", "a\nb\nc\nd\ne\nf\n", "a\nX\nc\nd\nX\nf\n", []string{"2~3s/./X/"}},
+		{"negated 0~2!p", "a\nb\nc\nd\n", "a\nc\n", []string{"-n", "0~2!p"}},
+		{"block 1~2", "a\nb\nc\n", "A\nC\n", []string{"-n", "1~2{y/ac/AC/;p}"}},
+		{"spaces around tilde", "1\n2\n3\n4\n", "1\n3\n", []string{"-n", "1 ~ 2p"}},
+		{"tilde delimiter in s and context address", "a\nb\n", "A\n", []string{"-n", `\~a~s~a~A~p`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, errOut, code := runSed(t, tc.in, tc.args...)
+			if code != 0 || errOut != "" || out != tc.want {
+				t.Fatalf("sed %q = (%q, %q, %d), want (%q, empty, 0)", tc.args, out, errOut, code, tc.want)
+			}
+		})
+	}
+
+	t.Run("0~0 rejected as invalid line address 0", func(t *testing.T) {
+		out, errOut, code := runSed(t, "a\n", "-n", "0~0p")
+		if code != 2 || out != "" || !strings.Contains(errOut, "invalid usage of line address 0") || !strings.Contains(errOut, "use 1") {
+			t.Errorf("sed -n 0~0p = (%q, %q, %d), want exit 2 naming invalid address 0 and fix", out, errOut, code)
+		}
+	})
+
+	for _, tc := range []struct {
+		script  string
+		wantSub string
+	}{
+		{"~2p", "first~step"},
+		{"1~p", "first~step"},
+		{"/a/~2p", "first~step"},
+	} {
+		t.Run("malformed "+tc.script, func(t *testing.T) {
+			out, errOut, code := runSed(t, "a\n", "-n", tc.script)
+			if code != 2 || out != "" || !strings.Contains(errOut, tc.wantSub) {
+				t.Errorf("sed -n %q = (%q, %q, %d), want exit 2 mentioning %q", tc.script, out, errOut, code, tc.wantSub)
+			}
+		})
+	}
+
+	t.Run("multi-file continuous vs -s and -i", func(t *testing.T) {
+		dir := t.TempDir()
+		for name, body := range map[string]string{"f1": "a\nb\nc\n", "f2": "d\ne\nf\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Continuous: lines 2, 4, 6 across f1+f2 -> b, d, f.
+		if out, errOut, code := runSedInDir(t, dir, "", "-n", "0~2p", "f1", "f2"); code != 0 || out != "b\nd\nf\n" {
+			t.Errorf("continuous 0~2p = (%q, %q, %d), want b\\nd\\nf\\n", out, errOut, code)
+		}
+		// Separate (-s): line 2 of each file -> b, e.
+		if out, errOut, code := runSedInDir(t, dir, "", "-sn", "0~2p", "f1", "f2"); code != 0 || out != "b\ne\n" {
+			t.Errorf("separate -sn 0~2p = (%q, %q, %d), want b\\ne\\n", out, errOut, code)
+		}
+		// In-place (-i ''): line 2 of each file modified independently.
+		if _, errOut, code := runSedInDir(t, dir, "", "-i", "", "0~2s/./X/", "f1", "f2"); code != 0 {
+			t.Fatalf("sed -i '' 0~2s: exit %d %s", code, errOut)
+		}
+		if b, _ := os.ReadFile(filepath.Join(dir, "f1")); string(b) != "a\nX\nc\n" {
+			t.Errorf("f1 after -i '' 0~2s = %q, want a\\nX\\nc\\n", b)
+		}
+		if b, _ := os.ReadFile(filepath.Join(dir, "f2")); string(b) != "d\nX\nf\n" {
+			t.Errorf("f2 after -i '' 0~2s = %q, want d\\nX\\nf\\n", b)
+		}
+	})
+}
+
 func TestSedRelativeRangeAddress(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -772,36 +852,88 @@ func TestSedPOSIXRegexConformance(t *testing.T) {
 	}
 }
 
-func TestSedBSDInPlaceHintOnlyOnFailure(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "f.txt")
-	if err := os.WriteFile(f, []byte("x\n"), 0o644); err != nil {
-		t.Fatal(err)
+func TestSedBSDInPlaceForms(t *testing.T) {
+	cases := []struct {
+		name   string
+		args   []string
+		want   string
+		backup string
+	}{
+		{"bsd empty suffix with -e", []string{"-i", "", "-e", "s/one/ONE/", "f.txt"}, "ONE\ntwo\n", ""},
+		{"bsd empty suffix positional script", []string{"-i", "", "s/one/ONE/", "f.txt"}, "ONE\ntwo\n", ""},
+		{"bsd empty suffix after -e", []string{"-e", "s/one/ONE/", "-i", "", "f.txt"}, "ONE\ntwo\n", ""},
+		{"bsd empty suffix clustered -ni", []string{"-ni", "", "1p", "f.txt"}, "one\n", ""},
+		{"bsd and gnu attached -i.bak with -e", []string{"-i.bak", "-e", "s/one/ONE/", "f.txt"}, "ONE\ntwo\n", "f.txt.bak"},
+		{"bsd and gnu attached -i.bak positional", []string{"-i.bak", "s/one/ONE/", "f.txt"}, "ONE\ntwo\n", "f.txt.bak"},
+		{"gnu -i with -e", []string{"-i", "-e", "s/one/ONE/", "f.txt"}, "ONE\ntwo\n", ""},
+		{"gnu -i positional", []string{"-i", "s/one/ONE/", "f.txt"}, "ONE\ntwo\n", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			f := filepath.Join(dir, "f.txt")
+			if err := os.WriteFile(f, []byte("one\ntwo\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			env := []string{"BASHY_AGENTIC=1", "BASHY_HINTS=on"}
+			out, errOut, code := runSedInDirEnv(t, dir, env, "", tc.args...)
+			if code != 0 || errOut != "" || out != "" {
+				t.Fatalf("sed %q = (%q, %q, %d), want quiet in-place success", tc.args, out, errOut, code)
+			}
+			if got, err := os.ReadFile(f); err != nil || string(got) != tc.want {
+				t.Errorf("edited f.txt = %q, err %v; want %q", got, err, tc.want)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.backup == "" {
+				if len(entries) != 1 {
+					t.Errorf("unexpected extra files after %q: %v", tc.args, entries)
+				}
+			} else {
+				if got, err := os.ReadFile(filepath.Join(dir, tc.backup)); err != nil || string(got) != "one\ntwo\n" {
+					t.Errorf("backup %s = %q, err %v; want original contents", tc.backup, got, err)
+				}
+			}
+		})
 	}
 
-	env := []string{"BASHY_AGENTIC=1", "BASHY_HINTS=on"}
-	_, errOut, code := runSedInDirEnv(t, dir, env, "", "-i", "", "-e", "s/x/y/", f)
-	const hint = "{\"schema_version\":\"bashy-hint-v1\",\"kind\":\"hint\",\"tool\":\"sed\",\"suggest\":\"GNU sed takes -i with no argument; BSD's `-i ''` is just `-i`\",\"off\":\"BASHY_HINTS=off\"}\n"
-	if code == 0 || !strings.HasSuffix(errOut, hint) {
-		t.Fatalf("BSD sed failure = (code %d, stderr %q), want exact hint suffix %q", code, errOut, hint)
-	}
+	t.Run("disambiguation consumes empty suffix arg as required by macOS sed", func(t *testing.T) {
+		dir := t.TempDir()
+		f := filepath.Join(dir, "f.txt")
+		if err := os.WriteFile(f, []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		// With '' consumed as -i's suffix argument, f.txt becomes the script
+		// operand and no file operand remains.
+		_, errOut, code := runSedInDir(t, dir, "", "-i", "", "f.txt")
+		if code != 2 || !strings.Contains(errOut, "-i may not be used with stdin") {
+			t.Errorf("sed -i '' f.txt = (code %d, stderr %q), want stdin usage error", code, errOut)
+		}
+	})
 
-	_, errOut, code = runSedInDirEnv(t, dir, env, "", "-i", "-e", "s/y/z/", f)
-	if code != 0 || errOut != "" {
-		t.Fatalf("GNU sed in-place use = (code %d, stderr %q), want success with no hint", code, errOut)
-	}
+	t.Run("no false GNU-only hint when -i '' fails on missing file", func(t *testing.T) {
+		env := []string{"BASHY_AGENTIC=1", "BASHY_HINTS=on"}
+		_, errOut, code := runSedInDirEnv(t, t.TempDir(), env, "", "-i", "", "-e", "s/x/y/", "missing")
+		if code != 2 || strings.Contains(errOut, "bashy-hint-v1") {
+			t.Fatalf("missing file with -i '' = (code %d, stderr %q), want exit 2 without BSD hint", code, errOut)
+		}
+	})
 
-	_, errOut, code = runSedInDirEnv(t, dir, env, "", "-i", "-e", "s/x/y/", "missing")
-	if code == 0 || strings.Contains(errOut, "bashy-hint-v1") {
-		t.Fatalf("GNU sed in-place failure = (code %d, stderr %q), want failure without BSD hint", code, errOut)
-	}
-}
-
-func TestSedBSDInPlaceHintRespectsOptOut(t *testing.T) {
-	_, errOut, code := runSedInDirEnv(t, t.TempDir(), []string{"BASHY_AGENTIC=1", "BASHY_HINTS=off"}, "", "-i", "", "-e", "s/x/y/", "missing")
-	if code == 0 || strings.Contains(errOut, "bashy-hint-v1") {
-		t.Fatalf("opted-out BSD sed failure = (code %d, stderr %q), want failure without hint", code, errOut)
-	}
+	t.Run("POSIX file named -i after operand is not treated as option", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "empty"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "-i"), []byte("literal\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut, code := runSedInDir(t, dir, "", "1p;q", "empty", "-i")
+		if code != 0 || errOut != "" || out != "literal\nliteral\n" {
+			t.Errorf("file operand -i = (%q, %q, %d), want two prints of literal", out, errOut, code)
+		}
+	})
 }
 
 func runSedInDirEnv(t *testing.T, dir string, env []string, in string, args ...string) (out, errOut string, code int) {

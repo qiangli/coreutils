@@ -24,6 +24,24 @@ func (n numbercond) isMet(svm *vm) (bool, error) {
 	return svm.lineno == int(n), nil
 }
 
+// stepcond implements GNU's first~step address: every step-th line starting
+// with line first (lines first + N*step for N >= 0). A step of 0 selects line
+// first alone.
+type stepcond struct {
+	first int
+	step  int
+}
+
+func (s stepcond) isMet(svm *vm) (bool, error) {
+	if svm.lineno < s.first {
+		return false, nil
+	}
+	if s.step == 0 {
+		return svm.lineno == s.first, nil
+	}
+	return (svm.lineno-s.first)%s.step == 0, nil
+}
+
 // relativecond implements GNU's second-address form addr,+N. Its target is
 // reset whenever the first address begins a new range.
 type relativecond struct {
