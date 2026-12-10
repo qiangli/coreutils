@@ -42,8 +42,8 @@ func TestTTYClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
 		if !ignored && (code != 0 || errb.Len() != 0) {
 			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, errb.String())
 		}
-		if ignored && (code != 1 || !strings.Contains(errb.String(), "tty: write error:")) {
-			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errb.String())
+		if ignored && (code != 3 || !strings.Contains(errb.String(), "tty: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 3 (POSIX GA39: an error status must be >1 because 1 is a result) and a diagnostic", code, errb.String())
 		}
 	}
 }

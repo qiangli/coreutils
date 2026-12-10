@@ -1032,8 +1032,8 @@ func TestGrepClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
 		if !ignored && (code != 0 || stderr.Len() != 0) {
 			t.Fatalf("default SIGPIPE: code=%d stderr=%q, want quiet 0", code, stderr.String())
 		}
-		if ignored && (code != 1 || !strings.HasPrefix(stderr.String(), "grep: write error:")) {
-			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a write diagnostic", code, stderr.String())
+		if ignored && (code != 2 || !strings.HasPrefix(stderr.String(), "grep: write error:")) {
+			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 2 (POSIX GA39: an error status must be >1 because 1 is a result) and a write diagnostic", code, stderr.String())
 		}
 	}
 }

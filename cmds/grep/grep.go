@@ -345,7 +345,12 @@ func run(rc *tool.RunContext, args []string) int {
 		g.grepPath(full, f)
 	}
 	if g.closedPipe {
-		return g.pipeStatus
+		// Status 1 means "no line selected", so a closed pipe while SIGPIPE
+		// is ignored is an error: status 2.
+		if g.pipeStatus == 0 {
+			return 0
+		}
+		return 2
 	}
 	if em, ok := g.re.(interface{ Err() error }); ok && em.Err() != nil {
 		fmt.Fprintf(rc.Err, "%s: %v\n", cmd.Name, em.Err())

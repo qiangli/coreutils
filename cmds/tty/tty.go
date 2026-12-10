@@ -70,9 +70,10 @@ func run(rc *tool.RunContext, args []string) int {
 			err = io.ErrShortWrite
 		}
 		if err != nil {
-			status := tool.WriteFailure(rc, "tty", err)
-			if status == 0 || tool.IsClosedPipeError(err) {
-				return status
+			// Status 1 means "not a tty", so a write error (also a closed
+			// pipe while SIGPIPE is ignored) is the GNU write-error status 3.
+			if tool.WriteFailure(rc, "tty", err) == 0 {
+				return 0
 			}
 			return 3
 		}

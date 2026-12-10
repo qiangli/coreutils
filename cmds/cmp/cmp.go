@@ -342,9 +342,10 @@ func writeOutputf(rc *tool.RunContext, format string, args ...any) error {
 }
 
 func outputError(rc *tool.RunContext, err error) int {
-	status := tool.WriteFailure(rc, "cmp", err)
-	if tool.IsClosedPipeError(err) {
-		return status
+	// Status 1 means "files differ", so a write error (also a closed pipe
+	// while SIGPIPE is ignored) is trouble: status 2.
+	if tool.WriteFailure(rc, "cmp", err) == 0 {
+		return 0
 	}
 	return 2
 }
