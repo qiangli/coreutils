@@ -859,6 +859,20 @@ func TestPSClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
 // w widens to 132 columns and ww removes the limit. POSIX dash forms are
 // untouched; any other operand is still a usage error.
 func TestPSBSDOptionWords(t *testing.T) {
+	// The u format's USER column resolves uids through the passwd database,
+	// so the fixture stubs the resolver: on Linux uids 2 and 3 are bin and
+	// sys, on macOS they are unknown, and either answer is host-dependent.
+	origUserID := lookupUserID
+	t.Cleanup(func() { lookupUserID = origUserID })
+	lookupUserID = func(id string) (*osuser.User, error) {
+		switch id {
+		case "2":
+			return &osuser.User{Uid: id, Username: "owner"}, nil
+		case "3":
+			return &osuser.User{Uid: id, Username: "other"}, nil
+		}
+		return nil, osuser.UnknownUserError(id)
+	}
 	now := time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)
 	ps := []process{
 		{pid: 10, sid: 10, euid: 2, tty: "/dev/tty1", command: "own-tty", args: "own-tty", argvKnown: true, state: "S", start: now.Add(-time.Hour), cpuKnown: true, cpu: time.Second, rss: 2048 * 1024, rssKnown: true, memTotal: 1 << 30, vsz: 4096 * 1024, vszKnown: true},
@@ -887,10 +901,10 @@ func TestPSBSDOptionWords(t *testing.T) {
 		{"ax", nil, []string{"ax"}, "PID TTY TIME CMD 10 tty1 00:00:01 own-tty 20 ? - own-daemon 30 ? - other-daemon 40 tty2 - other-tty"},
 		// aux: every process in the procps user-oriented format.
 		{"aux", nil, []string{"aux"}, "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND " +
-			"2 10 0.0 0.2 4096 2048 tty1 Ss 11:00 00:00:01 own-tty " +
-			"2 20 - - - - ? Ss - - own-daemon " +
-			"3 30 - - - - ? Ss - - other-daemon " +
-			"3 40 - - - - tty2 R - - other-tty"},
+			"owner 10 0.0 0.2 4096 2048 tty1 Ss 11:00 00:00:01 own-tty " +
+			"owner 20 - - - - ? Ss - - own-daemon " +
+			"other 30 - - - - ? Ss - - other-daemon " +
+			"other 40 - - - - tty2 R - - other-tty"},
 		// axo FORMAT: the format is the rest of the word or the next argument.
 		{"axo inline", nil, []string{"axo", "pid,command"}, "PID COMMAND 10 own-tty 20 own-daemon 30 other-daemon 40 other-tty"},
 		{"axo joined", nil, []string{"axopid,comm"}, "PID COMMAND 10 own-tty 20 own-daemon 30 other-daemon 40 other-tty"},
