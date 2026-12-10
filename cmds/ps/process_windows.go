@@ -8,7 +8,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func (liveProcessSource) processes() ([]process, error) {
+// processes ignores withEnv: the snapshot API exposes no environment block,
+// so the BSD e option prints the command alone on Windows.
+func (liveProcessSource) processes(_ bool) ([]process, error) {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, fmt.Errorf("create Windows process snapshot: %w. Retry ps", err)

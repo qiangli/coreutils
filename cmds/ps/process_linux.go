@@ -16,10 +16,16 @@ type linuxTiming struct {
 	boot  time.Time
 	ticks int64
 	known bool
+	// memTotal is MemTotal from /proc/meminfo in bytes (0 when unreadable);
+	// it is the denominator of the procps pmem (%MEM) keyword.
+	memTotal uint64
+	// withEnv also reads /proc/<pid>/environ for the BSD e option.
+	withEnv bool
 }
 
-func prepareProcessSource() (func(*process) bool, error) {
+func prepareProcessSource(withEnv bool) (func(*process) bool, error) {
 	timing := linuxTimingFromReader(os.ReadFile)
+	timing.withEnv = withEnv
 	return func(p *process) bool { return enrichWithReaderAndTiming(p, os.ReadFile, timing) }, nil
 }
 
@@ -84,6 +90,14 @@ func enrichWithReaderAndTiming(p *process, readFile func(string) ([]byte, error)
 	if vsz, err := strconv.ParseUint(f[20], 10, 64); err == nil {
 		p.vsz, p.vszKnown = vsz, true
 	}
+	// stat field 24 is the resident set in pages.
+	if rssPages, err := strconv.ParseUint(f[21], 10, 64); err == nil {
+		pageSize := uint64(os.Getpagesize())
+		if rssPages <= math.MaxUint64/pageSize {
+			p.rss, p.rssKnown = rssPages*pageSize, true
+			p.memTotal = timing.memTotal
+		}
+	}
 	if statm, err := readFile(root + "/statm"); err == nil {
 		if values := strings.Fields(string(statm)); len(values) != 0 {
 			if sz, err := strconv.ParseUint(values[0], 10, 64); err == nil {
@@ -110,6 +124,12 @@ func enrichWithReaderAndTiming(p *process, readFile func(string) ([]byte, error)
 		}
 		p.args = strings.Join(parts, " ")
 		p.argvKnown = true
+	}
+	if timing.withEnv {
+		if environ, err := readFile(root + "/environ"); err == nil {
+			p.env = string(bytes.ReplaceAll(bytes.TrimSuffix(environ, []byte{0}), []byte{0}, []byte{' '}))
+			p.envKnown = true
+		}
 	}
 	if status, err := readFile(root + "/status"); err == nil {
 		for _, line := range strings.Split(string(status), "\n") {
@@ -160,10 +180,11 @@ func ttyNameWithReader(dev uint64, readFile func(string) ([]byte, error)) string
 }
 
 func linuxTimingFromReader(readFile func(string) ([]byte, error)) linuxTiming {
+	memTotal := linuxMemTotal(readFile)
 	stat, statErr := readFile("/proc/stat")
 	auxv, auxvErr := readFile("/proc/self/auxv")
 	if statErr != nil || auxvErr != nil {
-		return linuxTiming{}
+		return linuxTiming{memTotal: memTotal}
 	}
 	var bootSeconds int64
 	for _, line := range strings.Split(string(stat), "\n") {
@@ -174,7 +195,7 @@ func linuxTimingFromReader(readFile func(string) ([]byte, error)) linuxTiming {
 		}
 	}
 	if statErr != nil || bootSeconds <= 0 {
-		return linuxTiming{}
+		return linuxTiming{memTotal: memTotal}
 	}
 	word := strconv.IntSize / 8
 	for off := 0; off+2*word <= len(auxv); off += 2 * word {
@@ -190,10 +211,29 @@ func linuxTimingFromReader(readFile func(string) ([]byte, error)) linuxTiming {
 		// supported USER_HZ values and keeps the nanosecond conversion below
 		// from overflowing before division.
 		if tag == 17 && value > 0 && value <= uint64(math.MaxInt64/int64(time.Second)) {
-			return linuxTiming{boot: time.Unix(bootSeconds, 0), ticks: int64(value), known: true}
+			return linuxTiming{boot: time.Unix(bootSeconds, 0), ticks: int64(value), known: true, memTotal: memTotal}
 		}
 	}
-	return linuxTiming{}
+	return linuxTiming{memTotal: memTotal}
+}
+
+// linuxMemTotal reads MemTotal (kB) from /proc/meminfo; 0 means unknown.
+func linuxMemTotal(readFile func(string) ([]byte, error)) uint64 {
+	meminfo, err := readFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(meminfo), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[0] == "MemTotal:" {
+			kb, err := strconv.ParseUint(fields[1], 10, 64)
+			if err != nil || kb > math.MaxUint64/1024 {
+				return 0
+			}
+			return kb * 1024
+		}
+	}
+	return 0
 }
 
 func durationFromClockTicks(ticks uint64, hz int64) (time.Duration, bool) {

@@ -4,7 +4,7 @@ package pscmd
 
 import "fmt"
 
-func prepareProcessSource() (func(*process) bool, error) {
+func prepareProcessSource(bool) (func(*process) bool, error) {
 	return nil, fmt.Errorf("live process inspection is unavailable on this platform. Run ps on Linux, macOS, or Windows")
 }
 func enrich(*process) bool                                         { return false }

@@ -45,6 +45,7 @@ tests remain portable.
 | Selection | `-A`, `-a`, `-d`, `-e`, `-g`, `-G`, `-p`, `-t`, `-u`, and `-U` have end-to-end evidence. Criteria combine by inclusive OR; any selection option suppresses the default same-effective-UID and same-controlling-terminal rule. `-g` selects session IDs, not process groups. |
 | Non-selection options | `-f`, `-l`, `-n`, and `-o` do not change selection. `-n` designates a namelist but is observably a no-op because Linux procfs uses none. Repeated `-o` values preserve command-line field order. |
 | `-x` | Not present in the official 2016 Issue 7 synopsis or option list. Accepted since 2026-12-08 as a documented extension with the BSD/procps meaning (macOS ps(1), procps ps(1)): also select processes without a controlling terminal; `-ax` selects every process, `-x` alone the invoker's own processes on any terminal or none. It has no long form. Invocations without `-x` are unchanged, so it is not POSIX closure evidence. |
+| BSD option word | Not in Issue 7. Accepted since 2026-12-10 as a documented extension (procps ps(1) "BSD options", macOS ps(1)): a dash-less word made only of the letters `a` (every process with a terminal, session leaders included), `x` (processes without a terminal too), `u` (user-oriented format `USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND`), `e` (environment appended to the command), `w`/`ww` (132 columns / unlimited) and `o FORMAT` (rest of the word or the next argument). `ps aux`, `ps ax`, `ps axo pid,command`, `ps eww -o command= -p PID`. Option values are never read as words; any other operand is still an exit-2 usage error naming the accepted letters. Dash forms are unchanged. |
 | Standard layouts | XSI default, full, long, and combined full-long headings/order are pinned. Full output uses arguments, brackets an unavailable argument vector, and all standard layouts mark zombies defunct. |
 | `-o` fields | All required POSIX names and default headers are pinned: `ruser`, `user`, `rgroup`, `group`, `pid`, `ppid`, `pgid`, `pcpu`, `vsz`, `nice`, `etime`, `time`, `tty`, `comm`, and `args`. Field order, blank/comma separators, header overrides containing blanks, null headers, and the all-null no-header rule are covered. |
 | Identities | User/group names are resolved for selectors and textual fields; numeric selectors bypass name lookup. Failed or empty textual lookups fall back to decimal IDs. Explicit `uid`/`gid` and the extra long-layout fields are documented implementation extensions. |
@@ -58,8 +59,8 @@ tests remain portable.
 
 - macOS reads the kernel process table and argv through sysctl. Cumulative
   CPU time comes from the `proc_pidinfo` kernel operation (`SYS_PROC_INFO`,
-  `PROC_PIDTASKINFO`) without cgo. CPU time prints `-` when the query fails.
-  Virtual size and wait channel remain unavailable.
+  `PROC_PIDTASKINFO`) without cgo, as do virtual and resident sizes. They
+  print `-` when the query fails. The wait channel remains unavailable.
 - Windows takes a Toolhelp snapshot for PID, PPID, and executable name.
   When access permits, it reads start and CPU times from `GetProcessTimes`
   and displays the token user SID in `user` and `uid`. The argument vector,
@@ -67,7 +68,18 @@ tests remain portable.
   Fields without a value print `-`. Explicit PID selection and all-process
   listings are available. POSIX identity and terminal selection are limited
   by the missing data.
-- The `command` format name is the BSD/procps spelling of `args`.
+- The `command` format name is the BSD/procps spelling of `args`. The procps
+  keywords `lstart` (full start time, `ctime` shape, header `STARTED`),
+  `etimes` (elapsed seconds), `start_time`/`stime` (`HH:MM` today, `MmmDD`
+  this year, else the year), `stat` (state plus the `<`, `N` and `s`
+  modifiers the sources observe), `rss` (KiB) and `pmem` (`%MEM`) are
+  accepted with procps headers. `start` keeps the XSI `STIME` header of the
+  `-f` layout (procps prints `STARTED`), a recorded difference.
+- BSD `e` reads the environment from `/proc/<pid>/environ` on Linux and from
+  the `kern.procargs2` strings that follow argv on macOS; Windows exposes no
+  environment block, so `e` prints the command alone there. RSS and %MEM
+  come from stat field 24 and `/proc/meminfo` on Linux and from
+  `PROC_PIDTASKINFO` and `hw.memsize` on macOS; they print `-` on Windows.
 
 - Long option aliases, `--help`, `--version`, and the extra `f`, `s`, `uid`,
   `gid`, `c`, `pri`, `addr`, `sz`, `wchan`, and `start` format names are Bashy

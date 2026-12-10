@@ -5,8 +5,8 @@ package pscmd
 // Process enumeration is provided by github.com/tklauser/ps (BSD-3-Clause).
 import portableps "github.com/tklauser/ps"
 
-func (liveProcessSource) processes() ([]process, error) {
-	enrichProcess, err := prepareProcessSource()
+func (liveProcessSource) processes(withEnv bool) ([]process, error) {
+	enrichProcess, err := prepareProcessSource(withEnv)
 	if err != nil {
 		return nil, err
 	}

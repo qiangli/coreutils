@@ -28,7 +28,7 @@ import (
 var cmd = &tool.Tool{
 	Name:     "ps",
 	Synopsis: "Report process status.",
-	Usage:    "ps [-aA] [-defl] [-g grouplist] [-G grouplist] [-n namelist] [-o format]... [-p proclist] [-t termlist] [-u userlist] [-U userlist] [-x] [--json]",
+	Usage:    "ps [-aA] [-defl] [-g grouplist] [-G grouplist] [-n namelist] [-o format]... [-p proclist] [-t termlist] [-u userlist] [-U userlist] [-x] [--json]\n       ps [aeuwx]... [o format] (BSD option word, no dash: ps aux, ps axo pid,command, ps eww -o command= -p PID)",
 }
 
 type options struct {
@@ -36,7 +36,14 @@ type options struct {
 	// noTTYToo is the BSD/procps -x extension: also select processes with no
 	// controlling terminal. -ax selects every process; -x alone, the
 	// invoker's own processes on any terminal or none.
-	noTTYToo                         bool
+	noTTYToo bool
+	// The BSD option word (procps ps(1) "BSD options", macOS ps(1)): the
+	// letters of a dash-less first word. a lifts the "only yourself"
+	// restriction (every process with a terminal, session leaders too), u
+	// selects the user-oriented format, e appends the environment to the
+	// command, w widens the display to 132 columns and ww removes the limit.
+	bsdAll, userFormat, showEnv      bool
+	wide                             int
 	pids, sids, gids, eusers, rusers map[int]bool
 	ttys                             map[string]bool
 	format                           []column
@@ -47,10 +54,12 @@ type options struct {
 type process struct {
 	pid, ppid, pgid, sid, ruid, euid, rgid, egid, nice int
 	command, args, tty, ownerSID                       string
-	ttyUnknown                                         bool
+	env                                                string
+	ttyUnknown, envKnown                               bool
 	start                                              time.Time
 	cpu                                                time.Duration
-	vsz, sz                                            uint64
+	vsz, sz, rss, memTotal                             uint64
+	rssKnown                                           bool
 	flags, addr                                        uint64
 	state, wchan                                       string
 	priority                                           int
@@ -61,7 +70,10 @@ type process struct {
 }
 
 type processSource interface {
-	processes() ([]process, error)
+	// processes enumerates the live table; withEnv also reads each
+	// process's environment (the BSD e option), which costs one extra read
+	// per process on Linux and is skipped otherwise.
+	processes(withEnv bool) ([]process, error)
 	identity() (uid int, tty string)
 }
 
@@ -74,6 +86,7 @@ type renderContext struct {
 	tf        locale.TimeFormatter
 	loc       *time.Location
 	multibyte bool
+	showEnv   bool
 }
 
 type column struct {
@@ -113,13 +126,13 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 	ttys := fs.StringSliceP("tty", "t", nil, "select processes by terminal LIST")
 	eusers := fs.StringSliceP("user", "u", nil, "select by effective user LIST")
 	rusers := fs.StringSliceP("User", "U", nil, "select by real user LIST")
-	args, noTTY := scanNoTTY(args)
+	args, bsd := scanBSD(args)
 	operands, code := tool.Parse(rc, cmd, fs, args)
 	if code >= 0 {
 		return code
 	}
 	if len(operands) != 0 {
-		return usage(rc, "unexpected operand "+strconv.Quote(operands[0]))
+		return usage(rc, "unexpected operand "+strconv.Quote(operands[0])+": ps takes no operands; POSIX options take a dash (ps -ef) and a BSD option word uses only the letters a, e, u, w, x and o FORMAT (ps aux, ps axo pid,command)")
 	}
 	if fs.Changed("name-list") && *namelist == "" {
 		return usage(rc, "empty name list")
@@ -144,8 +157,10 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 		return 1
 	}
 	uid, tty := source.identity()
-	o := options{all: *allA || *alle, withTerminals: *alla, descendants: *desc, full: *full, long: *long, noTTYToo: noTTY,
+	o := options{all: *allA || *alle, withTerminals: *alla, descendants: *desc, full: *full, long: *long, noTTYToo: bsd.noTTY,
+		bsdAll: bsd.all, userFormat: bsd.userFormat, showEnv: bsd.showEnv, wide: bsd.wide,
 		invokerUID: uid, invokerTTY: tty}
+	*formats = append(*formats, bsd.formats...)
 	// err is reused below for all independently validated option lists.
 	if o.pids, err = numberSet(*pids, nil); err != nil {
 		return usage(rc, err.Error())
@@ -170,7 +185,7 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 		return usage(rc, err.Error())
 	}
 
-	procs, err := source.processes()
+	procs, err := source.processes(o.showEnv)
 	if err != nil {
 		fmt.Fprintf(rc.Err, "ps: %v\n", err)
 		return 1
@@ -194,8 +209,15 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 		}
 		return 0
 	}
-	render := renderContext{now: now(), tf: tf, loc: tzenv.Location(rc.Env), multibyte: utf8Locale(locale.Resolve(rc.Env, locale.CType))}
-	if err := printTableWithContext(rc, procs, o.format, render, displayColumns(rc)); err != nil {
+	render := renderContext{now: now(), tf: tf, loc: tzenv.Location(rc.Env), multibyte: utf8Locale(locale.Resolve(rc.Env, locale.CType)), showEnv: o.showEnv}
+	columns := displayColumns(rc)
+	switch {
+	case o.wide >= 2:
+		columns = 0 // ww: as many columns as the rows need
+	case o.wide == 1 && columns > 0 && columns < 132:
+		columns = 132 // w: 132 columns instead of a narrower window
+	}
+	if err := printTableWithContext(rc, procs, o.format, render, columns); err != nil {
 		if tool.IsClosedPipeError(err) && !rc.SIGPIPEIgnored {
 			// A reader such as head exited early: end quietly, as cat does.
 			return 0
@@ -207,9 +229,14 @@ func runWithSource(rc *tool.RunContext, args []string, source processSource, now
 }
 
 func selected(p process, o options) bool {
-	explicit := o.all || o.withTerminals || o.descendants || o.noTTYToo ||
+	explicit := o.all || o.withTerminals || o.bsdAll || o.descendants || o.noTTYToo ||
 		len(o.pids)+len(o.sids)+len(o.gids)+len(o.eusers)+len(o.rusers)+len(o.ttys) > 0
-	if o.all || (o.noTTYToo && o.withTerminals) {
+	if o.all || (o.noTTYToo && (o.withTerminals || o.bsdAll)) {
+		return true
+	}
+	// BSD a: every process that has a controlling terminal, session leaders
+	// included (POSIX -a omits them).
+	if o.bsdAll && p.tty != "" && p.tty != "?" {
 		return true
 	}
 	if o.noTTYToo && (o.invokerUID < 0 || p.euid == o.invokerUID) {
@@ -238,7 +265,12 @@ func selected(p process, o options) bool {
 func parseFormat(specs []string, o options) ([]column, error) {
 	standardLayout := len(specs) == 0
 	if standardLayout {
-		if o.long && o.full {
+		if o.userFormat {
+			// procps ps(1) u, "user-oriented format"; also the macOS ps(1) u
+			// column set. Its terminal header is TTY and its start header
+			// START, which are not those keywords' default headers.
+			specs = []string{"user,pid,pcpu,pmem,vsz,rss,tty=TTY,stat,start_time,time,args"}
+		} else if o.long && o.full {
 			specs = []string{"f,s,user=UID,pid,ppid,c,pri,nice,addr,sz,wchan,start,tty=TTY,time,args=CMD"}
 		} else if o.long {
 			specs = []string{"f,s,uid,pid,ppid,c,pri,nice,addr,sz,wchan,tty=TTY,time,comm=CMD"}
@@ -291,7 +323,7 @@ func parseFormat(specs []string, o options) ([]column, error) {
 	if len(out) == 0 {
 		return nil, fmt.Errorf("empty output format")
 	}
-	if standardLayout {
+	if standardLayout && !o.userFormat {
 		mode := commandDefault
 		if o.full {
 			mode = commandFull
@@ -305,18 +337,16 @@ func parseFormat(specs []string, o options) ([]column, error) {
 	return out, nil
 }
 
+// knownColumn accepts the POSIX format keywords plus the procps ps(1)
+// keywords the BSD forms need: lstart, etimes, start_time/stime, stat,
+// rss and pmem. Their headers are procps's.
 func knownColumn(s string) bool {
-	switch s {
-	case "f", "s", "uid", "user", "ruser", "gid", "group", "rgroup", "pid", "ppid", "pgid", "c", "pcpu", "pri", "nice", "addr", "vsz", "sz", "wchan", "etime", "start", "time", "tty", "comm", "args":
-		return true
-	}
-	return false
+	return defaultHeader(s) != ""
 }
 
-func defaultHeader(s string) string {
-	m := map[string]string{"f": "F", "s": "S", "uid": "UID", "user": "USER", "ruser": "RUSER", "gid": "GID", "group": "GROUP", "rgroup": "RGROUP", "pid": "PID", "ppid": "PPID", "pgid": "PGID", "c": "C", "pcpu": "%CPU", "pri": "PRI", "nice": "NI", "addr": "ADDR", "vsz": "VSZ", "sz": "SZ", "wchan": "WCHAN", "etime": "ELAPSED", "start": "STIME", "time": "TIME", "tty": "TT", "comm": "COMMAND", "args": "COMMAND"}
-	return m[s]
-}
+var columnHeaders = map[string]string{"f": "F", "s": "S", "uid": "UID", "user": "USER", "ruser": "RUSER", "gid": "GID", "group": "GROUP", "rgroup": "RGROUP", "pid": "PID", "ppid": "PPID", "pgid": "PGID", "c": "C", "pcpu": "%CPU", "pmem": "%MEM", "pri": "PRI", "nice": "NI", "addr": "ADDR", "vsz": "VSZ", "sz": "SZ", "rss": "RSS", "wchan": "WCHAN", "etime": "ELAPSED", "etimes": "ELAPSED", "start": "STIME", "lstart": "STARTED", "start_time": "START", "stime": "STIME", "stat": "STAT", "time": "TIME", "tty": "TT", "comm": "COMMAND", "args": "COMMAND"}
+
+func defaultHeader(s string) string { return columnHeaders[s] }
 
 func printTable(rc *tool.RunContext, ps []process, cols []column) error {
 	tf, _ := locale.ResolveTime([]string{"LC_ALL=C"})
@@ -373,10 +403,19 @@ func value(p process, name string) string {
 }
 
 func columnValue(p process, col column, render renderContext) string {
+	var v string
 	if col.commandMode != commandExplicit {
-		return standardCommand(p, col.commandMode == commandFull)
+		v = standardCommand(p, col.commandMode == commandFull)
+	} else {
+		v = valueAt(p, col.name, render)
 	}
-	return valueAt(p, col.name, render)
+	// BSD e: the environment follows the command, as procps and macOS ps
+	// print it. Processes whose environment the kernel withholds show the
+	// command alone.
+	if render.showEnv && col.name == "args" && p.envKnown && p.env != "" {
+		v += " " + p.env
+	}
+	return v
 }
 
 func standardCommand(p process, full bool) string {
@@ -515,11 +554,38 @@ func valueAt(p process, name string, render renderContext) string {
 			return "-"
 		}
 		return elapsed(render.now.Sub(p.start))
+	case "etimes":
+		if p.start.IsZero() {
+			return "-"
+		}
+		return strconv.FormatInt(int64(max(render.now.Sub(p.start), 0).Seconds()), 10)
 	case "start":
 		if !p.start.IsZero() {
 			return startTime(p.start.In(render.loc), render.now.In(render.loc), render.tf)
 		}
 		return "-"
+	case "lstart":
+		if !p.start.IsZero() {
+			return render.tf.FormatAtJobTime(p.start.In(render.loc))
+		}
+		return "-"
+	case "start_time", "stime":
+		if !p.start.IsZero() {
+			return shortStartTime(p.start.In(render.loc), render.now.In(render.loc), render.tf)
+		}
+		return "-"
+	case "stat":
+		return statCodes(p)
+	case "rss":
+		if !p.rssKnown {
+			return "-"
+		}
+		return strconv.FormatUint(p.rss/1024, 10)
+	case "pmem":
+		if !p.rssKnown || p.memTotal == 0 {
+			return "-"
+		}
+		return fmt.Sprintf("%.1f", 100*float64(p.rss)/float64(p.memTotal))
 	case "time":
 		if !p.cpuKnown {
 			return "-"
@@ -653,6 +719,43 @@ func startTime(start, now time.Time, tf locale.TimeFormatter) string {
 	return formatted
 }
 
+// shortStartTime is the procps start_time/stime (BSD START) shape: HH:MM for
+// a process started today, MmmDD within the year, otherwise the year.
+func shortStartTime(start, now time.Time, tf locale.TimeFormatter) string {
+	if start.Year() == now.Year() && start.YearDay() == now.YearDay() {
+		return start.Format("15:04")
+	}
+	if start.Year() == now.Year() {
+		if s, err := tf.Format(start, "%b%d"); err == nil {
+			return s
+		}
+		return start.Format("Jan02")
+	}
+	return strconv.Itoa(start.Year())
+}
+
+// statCodes is the procps multi-character STAT: the one-letter state and
+// the modifiers this source can observe (< high priority, N low priority,
+// s session leader). The foreground (+), locked (L) and multi-threaded (l)
+// modifiers need data the enumerators do not read and are not shown.
+func statCodes(p process) string {
+	if p.state == "" {
+		return "-"
+	}
+	var b strings.Builder
+	b.WriteString(p.state)
+	if p.niceKnown && p.nice < 0 {
+		b.WriteByte('<')
+	}
+	if p.niceKnown && p.nice > 0 {
+		b.WriteByte('N')
+	}
+	if p.pid == p.sid {
+		b.WriteByte('s')
+	}
+	return b.String()
+}
+
 func displayColumns(rc *tool.RunContext) int {
 	for i := len(rc.Env) - 1; i >= 0; i-- {
 		if v, ok := strings.CutPrefix(rc.Env[i], "COLUMNS="); ok {
@@ -744,50 +847,133 @@ func usage(rc *tool.RunContext, msg string) int {
 	return 2
 }
 
-// scanNoTTY removes the BSD/procps -x extension from short-option clusters
-// (-x, -ax, -axo FORMAT) before pflag parses them; -x has no long form, and
-// coreutils never invents one. Option arguments are left untouched: after an
-// option that takes a value, the rest of the cluster (or the next argument)
-// is that value.
-func scanNoTTY(args []string) ([]string, bool) {
+// bsdOptions are the BSD/procps letters that have no POSIX short option:
+// -x inside a dash cluster, and every letter of a dash-less option word.
+type bsdOptions struct {
+	noTTY, all, userFormat, showEnv bool
+	formatMissing                   bool
+	wide                            int
+	formats                         []string
+}
+
+// scanBSD removes what pflag cannot parse before it runs: the BSD/procps -x
+// extension inside short-option clusters (-x, -ax, -axo FORMAT), and the
+// dash-less BSD option word (ps aux, ps axo pid,command, ps eww -o command=).
+// A word is a BSD option word when it is made only of the letters a, e, u,
+// w, x and o, where o takes the rest of the word or the next argument as its
+// FORMAT; any other operand is left for the usage error. Option arguments
+// are never scanned: after an option that takes a value, the rest of the
+// cluster (or the next argument) is that value. Neither form has a long
+// spelling, and coreutils never invents one.
+func scanBSD(args []string) ([]string, bsdOptions) {
 	const valued = "gGnoptuU"
+	valuedLong := []string{"group", "Group", "name-list", "format", "pid", "tty", "user", "User"}
+	var bsd bsdOptions
 	out := make([]string, 0, len(args))
-	found := false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if a == "--" {
 			out = append(out, args[i:]...)
 			break
 		}
-		if len(a) < 2 || a[0] != '-' || a[1] == '-' {
+		if strings.HasPrefix(a, "--") {
+			out = append(out, a)
+			if name := a[2:]; name != "" && !strings.Contains(name, "=") {
+				for _, long := range valuedLong {
+					if strings.HasPrefix(long, name) && i+1 < len(args) {
+						i++
+						out = append(out, args[i])
+						break
+					}
+				}
+			}
+			continue
+		}
+		if len(a) >= 2 && a[0] == '-' {
+			kept := []byte{'-'}
+			takesNext := false
+			for j := 1; j < len(a); j++ {
+				c := a[j]
+				if c == 'x' {
+					bsd.noTTY = true
+					continue
+				}
+				kept = append(kept, c)
+				if strings.IndexByte(valued, c) >= 0 {
+					if j == len(a)-1 {
+						takesNext = true
+					} else {
+						kept = append(kept, a[j+1:]...)
+					}
+					break
+				}
+			}
+			if len(kept) > 1 {
+				out = append(out, string(kept))
+			}
+			if takesNext && i+1 < len(args) {
+				i++
+				out = append(out, args[i])
+			}
+			continue
+		}
+		word, format, consumed := parseBSDWord(a, args[i+1:])
+		if word == nil {
 			out = append(out, a)
 			continue
 		}
-		kept := []byte{'-'}
-		takesNext := false
-		for j := 1; j < len(a); j++ {
-			c := a[j]
-			if c == 'x' {
-				found = true
-				continue
-			}
-			kept = append(kept, c)
-			if strings.IndexByte(valued, c) >= 0 {
-				if j == len(a)-1 {
-					takesNext = true
-				} else {
-					kept = append(kept, a[j+1:]...)
-				}
-				break
-			}
+		bsd.noTTY = bsd.noTTY || word.noTTY
+		bsd.all = bsd.all || word.all
+		bsd.userFormat = bsd.userFormat || word.userFormat
+		bsd.showEnv = bsd.showEnv || word.showEnv
+		bsd.wide += word.wide
+		if format != nil {
+			bsd.formats = append(bsd.formats, *format)
 		}
-		if len(kept) > 1 {
-			out = append(out, string(kept))
+		if word.formatMissing {
+			out = append(out, "-o")
 		}
-		if takesNext && i+1 < len(args) {
-			i++
-			out = append(out, args[i])
+		i += consumed
+	}
+	return out, bsd
+}
+
+// parseBSDWord reads one dash-less option word. It returns nil when the
+// word is not one (so the caller reports it as an operand), else the letters
+// seen, the o FORMAT if present, and how many following arguments it used.
+func parseBSDWord(word string, rest []string) (*bsdOptions, *string, int) {
+	if word == "" {
+		return nil, nil, 0
+	}
+	var o bsdOptions
+	for j := 0; j < len(word); j++ {
+		switch word[j] {
+		case 'a':
+			o.all = true
+		case 'x':
+			o.noTTY = true
+		case 'u':
+			o.userFormat = true
+		case 'e':
+			o.showEnv = true
+		case 'w':
+			o.wide++
+		case 'o':
+			if j+1 < len(word) {
+				format := word[j+1:]
+				return &o, &format, 0
+			}
+			if len(rest) == 0 {
+				// "o" with nothing after it: hand pflag a bare -o so it
+				// reports the missing FORMAT with its own diagnostic.
+				o.formatMissing = true
+				return &o, nil, 0
+			}
+			format := rest[0]
+			return &o, &format, 1
+		default:
+			return nil, nil, 0
 		}
 	}
-	return out, found
+	return &o, nil, 0
 }

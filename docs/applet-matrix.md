@@ -135,7 +135,7 @@ The machine-readable source is `docs/applet-matrix.tsv`.
 | `pr` | `cmds/pr` | — | GNU Coreutils | yes | yes | 2 | 59 |
 | `printenv` | `cmds/printenv` | — | GNU Coreutils | yes | no | 1 | 4 |
 | `printf` | `cmds/printf` | — | GNU Coreutils | yes | yes | 4 | 24 |
-| `ps` | `cmds/ps` | — | POSIX/Unix utility | no | yes | 6 | 35 |
+| `ps` | `cmds/ps` | — | POSIX/Unix utility | no | yes | 6 | 39 |
 | `ptx` | `cmds/ptx` | — | GNU Coreutils | yes | no | 2 | 15 |
 | `pwd` | `cmds/pwd` | — | GNU Coreutils | yes | yes | 3 | 13 |
 | `readlink` | `cmds/readlink` | — | GNU Coreutils | yes | no | 1 | 8 |

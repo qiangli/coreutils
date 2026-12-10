@@ -306,7 +306,7 @@ type fakeProcessSource struct {
 }
 
 func (s fakeProcessSource) identity() (int, string) { return s.uid, s.tty }
-func (s fakeProcessSource) processes() ([]process, error) {
+func (s fakeProcessSource) processes(bool) ([]process, error) {
 	if s.called != nil {
 		*s.called = true
 	}
@@ -678,11 +678,13 @@ func TestPSEnrichLinuxProcFixture(t *testing.T) {
 	}
 	const pid = 4242
 	files := map[string]string{
-		"/proc/4242/stat":   "4242 (name with ) char) Z 1 2 3 34817 0 4194560 0 0 0 0 120 30 0 0 20 5 1 0 100 8192 2 0 4096",
-		"/proc/stat":        "cpu  1 2 3 4\nbtime 1700000000\n",
-		"/proc/4242/status": "Name:\tfixture\nUid:\t101\t102\t103\t104\nGid:\t201\t202\t203\t204\n",
-		"/proc/4242/wchan":  "futex_wait_queue\n",
-		"/proc/4242/statm":  "2 1 0 1 0 0 0\n",
+		"/proc/4242/stat":    "4242 (name with ) char) Z 1 2 3 34817 0 4194560 0 0 0 0 120 30 0 0 20 5 1 0 100 8192 2 0 4096",
+		"/proc/stat":         "cpu  1 2 3 4\nbtime 1700000000\n",
+		"/proc/4242/status":  "Name:\tfixture\nUid:\t101\t102\t103\t104\nGid:\t201\t202\t203\t204\n",
+		"/proc/4242/wchan":   "futex_wait_queue\n",
+		"/proc/4242/statm":   "2 1 0 1 0 0 0\n",
+		"/proc/meminfo":      "MemTotal:       16384 kB\nMemFree:  1 kB\n",
+		"/proc/4242/environ": "PATH=/bin\x00HOME=/root\x00",
 	}
 	files["/proc/self/auxv"] = string(auxvClockTicks(128))
 	readFile := func(name string) ([]byte, error) {
@@ -715,6 +717,12 @@ func TestPSEnrichLinuxProcFixture(t *testing.T) {
 	wantStart := time.Unix(1700000000, 0).Add(100 * time.Second / 128)
 	if !p.start.Equal(wantStart) {
 		t.Fatalf("start=%s, want stat field 22 plus btime = %s", p.start, wantStart)
+	}
+	if !p.rssKnown || p.rss != 2*uint64(os.Getpagesize()) || p.memTotal != 16384*1024 {
+		t.Fatalf("rss (stat field 24 pages) / MemTotal not parsed: %#v", p)
+	}
+	if p.envKnown {
+		t.Fatalf("environment read without the BSD e option: %#v", p)
 	}
 }
 
@@ -786,7 +794,7 @@ func TestPSLiveLinuxEnumeratorOwnProcess(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux procfs evidence")
 	}
-	ps, err := (liveProcessSource{}).processes()
+	ps, err := (liveProcessSource{}).processes(false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -839,6 +847,163 @@ func TestPSClosedPipeEndsQuietlyUnlessSIGPIPEIgnored(t *testing.T) {
 		}
 		if ignored && (code != 1 || !strings.Contains(errOut.String(), "ps: write error:")) {
 			t.Fatalf("ignored SIGPIPE: code=%d stderr=%q, want 1 and a diagnostic", code, errOut.String())
+		}
+	}
+}
+
+// The dash-less BSD option word (procps ps(1) "BSD options"; macOS ps(1)):
+// ps aux, ps ax, ps axo FORMAT, ps eww. Each letter keeps its documented
+// meaning: a lifts the "only yourself" restriction (every process with a
+// terminal, session leaders included), x adds processes without a terminal,
+// u is the user-oriented format, e appends the environment to the command,
+// w widens to 132 columns and ww removes the limit. POSIX dash forms are
+// untouched; any other operand is still a usage error.
+func TestPSBSDOptionWords(t *testing.T) {
+	now := time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)
+	ps := []process{
+		{pid: 10, sid: 10, euid: 2, tty: "/dev/tty1", command: "own-tty", args: "own-tty", argvKnown: true, state: "S", start: now.Add(-time.Hour), cpuKnown: true, cpu: time.Second, rss: 2048 * 1024, rssKnown: true, memTotal: 1 << 30, vsz: 4096 * 1024, vszKnown: true},
+		{pid: 20, sid: 20, euid: 2, tty: "?", command: "own-daemon", args: "own-daemon", argvKnown: true, env: "PATH=/bin HOME=/root", envKnown: true, state: "S"},
+		{pid: 30, sid: 30, euid: 3, tty: "?", command: "other-daemon", args: "other-daemon", argvKnown: true, state: "S"},
+		{pid: 40, sid: 1, euid: 3, tty: "/dev/tty2", command: "other-tty", args: "other-tty", argvKnown: true, state: "R"},
+	}
+	run := func(env []string, args ...string) (int, string, string) {
+		var out, errOut bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Env: append([]string{"LC_ALL=C", "TZ=UTC"}, env...), Stdio: tool.Stdio{Out: &out, Err: &errOut}}
+		code := runWithSource(rc, args, fakeProcessSource{ps: ps, uid: 2, tty: "/dev/tty1"}, func() time.Time { return now })
+		return code, out.String(), errOut.String()
+	}
+	fields := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for _, tt := range []struct {
+		name string
+		env  []string
+		args []string
+		want string // whitespace-normalized stdout
+	}{
+		// a: every process with a controlling terminal, session leaders too.
+		{"a", nil, []string{"a", "-o", "pid"}, "PID 10 40"},
+		// x: the invoker's own processes on any terminal or none.
+		{"x", nil, []string{"x", "-o", "pid"}, "PID 10 20"},
+		// ax: every process, default POSIX layout.
+		{"ax", nil, []string{"ax"}, "PID TTY TIME CMD 10 tty1 00:00:01 own-tty 20 ? - own-daemon 30 ? - other-daemon 40 tty2 - other-tty"},
+		// aux: every process in the procps user-oriented format.
+		{"aux", nil, []string{"aux"}, "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND " +
+			"2 10 0.0 0.2 4096 2048 tty1 Ss 11:00 00:00:01 own-tty " +
+			"2 20 - - - - ? Ss - - own-daemon " +
+			"3 30 - - - - ? Ss - - other-daemon " +
+			"3 40 - - - - tty2 R - - other-tty"},
+		// axo FORMAT: the format is the rest of the word or the next argument.
+		{"axo inline", nil, []string{"axo", "pid,command"}, "PID COMMAND 10 own-tty 20 own-daemon 30 other-daemon 40 other-tty"},
+		{"axo joined", nil, []string{"axopid,comm"}, "PID COMMAND 10 own-tty 20 own-daemon 30 other-daemon 40 other-tty"},
+		// u with -o: the explicit format wins, as for -f and -l.
+		{"u with -o", nil, []string{"u", "-o", "pid", "-p", "10"}, "PID 10"},
+		// e: the environment follows the command; unknown environments add nothing.
+		{"e known env", nil, []string{"e", "-o", "command=", "-p", "20"}, "own-daemon PATH=/bin HOME=/root"},
+		{"e unknown env", nil, []string{"e", "-o", "command=", "-p", "30"}, "other-daemon"},
+		{"e only on args", nil, []string{"e", "-o", "comm=", "-p", "20"}, "own-daemon"},
+		// w / ww: 132 columns, then unlimited. COLUMNS=12 alone truncates.
+		{"narrow", []string{"COLUMNS=12"}, []string{"-o", "command=", "-p", "20"}, "own-daemon"},
+		{"eww", []string{"COLUMNS=12"}, []string{"eww", "-o", "command=", "-p", "20"}, "own-daemon PATH=/bin HOME=/root"},
+		{"w", []string{"COLUMNS=12"}, []string{"w", "-o", "command=,pid=", "-p", "20"}, "own-daemon 20"},
+		{"e w w", []string{"COLUMNS=12"}, []string{"e", "w", "w", "-o", "command=", "-p", "20"}, "own-daemon PATH=/bin HOME=/root"},
+		// Mixed with POSIX options: option values are never read as BSD words.
+		{"after -o value", nil, []string{"-o", "pid", "aux"}, "PID 10 20 30 40"},
+		{"after -p value", nil, []string{"-p", "30", "ax", "-o", "pid"}, "PID 10 20 30 40"},
+		{"after --format value", nil, []string{"--format", "pid", "ax"}, "PID 10 20 30 40"},
+		{"after --format=value", nil, []string{"--format=pid", "ax"}, "PID 10 20 30 40"},
+	} {
+		code, out, errOut := run(tt.env, tt.args...)
+		if code != 0 || fields(out) != tt.want {
+			t.Errorf("%s %q => code=%d stdout=%q stderr=%q, want %q", tt.name, tt.args, code, out, errOut, tt.want)
+		}
+	}
+	// w widens a narrower window to exactly 132 columns.
+	wide := ps[1]
+	wide.args = strings.Repeat("y", 200)
+	wideSource := fakeProcessSource{ps: []process{wide}, uid: 2, tty: "/dev/tty1"}
+	var out, errOut bytes.Buffer
+	rc := &tool.RunContext{Ctx: context.Background(), Env: []string{"LC_ALL=C", "COLUMNS=12"}, Stdio: tool.Stdio{Out: &out, Err: &errOut}}
+	if code := runWithSource(rc, []string{"w", "-o", "command=", "-p", "20"}, wideSource, time.Now); code != 0 || out.String() != strings.Repeat("y", 132)+"\n" {
+		t.Errorf("w: code=%d stdout=%q (len %d) stderr=%q, want 132 y's", code, out.String(), out.Len(), errOut.String())
+	}
+
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"aux", "foo"}, `unexpected operand "foo"`},
+		{[]string{"foo"}, "a BSD option word uses only the letters a, e, u, w, x and o FORMAT"},
+		{[]string{"auxz"}, `unexpected operand "auxz"`},
+		{[]string{"1234"}, `unexpected operand "1234"`},
+		{[]string{"axo"}, "flag needs an argument: 'o'"},
+		{[]string{"-ef", "--", "aux"}, `unexpected operand "aux"`},
+	} {
+		code, out, errOut := run(nil, tt.args...)
+		if code != 2 || out != "" || !strings.Contains(errOut, tt.want) {
+			t.Errorf("%q => code=%d stdout=%q stderr=%q, want exit 2 mentioning %q", tt.args, code, out, errOut, tt.want)
+		}
+	}
+	// POSIX dash forms are unchanged by the BSD scan.
+	if code, out, errOut := run(nil, "-ef"); code != 0 || !strings.HasPrefix(fields(out), "UID PID PPID C STIME TTY TIME CMD") || strings.Count(out, "\n") != 5 {
+		t.Errorf("-ef => code=%d stdout=%q stderr=%q", code, out, errOut)
+	}
+	// -e is the POSIX selection option (every process), not BSD e.
+	if code, out, errOut := run(nil, "-e", "-o", "command="); code != 0 || fields(out) != "own-tty own-daemon other-daemon other-tty" {
+		t.Errorf("-e => code=%d stdout=%q stderr=%q", code, out, errOut)
+	}
+}
+
+// procps ps(1) format keywords the BSD forms and agents use: lstart (full
+// start time, ctime shape), etimes (elapsed seconds), start_time and its
+// alias stime (HH:MM today, MmmDD this year, else the year), stat (state
+// plus modifiers), rss (KiB) and pmem (%MEM).
+func TestPSProcpsFormatKeywords(t *testing.T) {
+	now := time.Date(2026, time.December, 10, 14, 30, 0, 0, time.UTC)
+	today := process{pid: 1, sid: 1, state: "S", nice: 0, niceKnown: true, start: time.Date(2026, time.December, 10, 9, 5, 7, 0, time.UTC), rss: 3 * 1024 * 1024, rssKnown: true, memTotal: 48 * 1024 * 1024}
+	thisYear := process{pid: 2, sid: 9, state: "R", nice: 5, niceKnown: true, start: time.Date(2026, time.March, 4, 23, 59, 0, 0, time.UTC)}
+	lastYear := process{pid: 3, sid: 3, state: "T", nice: -5, niceKnown: true, start: time.Date(2025, time.July, 1, 0, 0, 0, 0, time.UTC)}
+	unknown := process{pid: 4, sid: 4}
+	run := func(p process, format string) string {
+		var out, errOut bytes.Buffer
+		rc := &tool.RunContext{Ctx: context.Background(), Env: []string{"LC_ALL=C", "TZ=UTC"}, Stdio: tool.Stdio{Out: &out, Err: &errOut}}
+		if code := runWithSource(rc, []string{"-p", strconv.Itoa(p.pid), "-o", format}, fakeProcessSource{ps: []process{p}, uid: 0, tty: ""}, func() time.Time { return now }); code != 0 {
+			t.Fatalf("%q: code=%d stderr=%q", format, code, errOut.String())
+		}
+		return out.String()
+	}
+	for _, tt := range []struct {
+		p      process
+		format string
+		want   string
+	}{
+		{today, "lstart", "STARTED\nThu Dec 10 09:05:07 2026\n"},
+		{today, "lstart=", "Thu Dec 10 09:05:07 2026\n"},
+		{unknown, "lstart=", "      -\n"},
+		{today, "etimes", "ELAPSED\n19493\n"},
+		{unknown, "etimes=", "      -\n"},
+		{today, "etime=,etimes=", "05:24:53   19493\n"},
+		{today, "start_time", "START\n09:05\n"},
+		{thisYear, "stime", "STIME\nMar04\n"},
+		{lastYear, "start_time=", " 2025\n"},
+		{unknown, "stime=", "    -\n"},
+		{today, "stat", "STAT\nSs\n"},
+		{thisYear, "stat=", "  RN\n"},
+		{lastYear, "stat=", " T<s\n"},
+		{unknown, "stat=", "   -\n"},
+		{today, "rss,pmem", "  RSS %MEM\n 3072 6.2\n"},
+		{unknown, "rss=,pmem=", "  -    -\n"},
+	} {
+		if got := run(tt.p, tt.format); got != tt.want {
+			t.Errorf("-o %s on pid %d = %q, want %q", tt.format, tt.p.pid, got, tt.want)
+		}
+	}
+	// The ps -o pid,ppid,lstart,args -p PID form from the field report.
+	if got := run(today, "pid,ppid,lstart,args"); !strings.HasPrefix(strings.Join(strings.Fields(got), " "), "PID PPID STARTED COMMAND 1 0 Thu Dec 10 09:05:07 2026") {
+		t.Errorf("pid,ppid,lstart,args = %q", got)
+	}
+	// Default headers follow procps.
+	for name, header := range map[string]string{"lstart": "STARTED", "etimes": "ELAPSED", "start_time": "START", "stime": "STIME", "stat": "STAT", "rss": "RSS", "pmem": "%MEM"} {
+		if !knownColumn(name) || defaultHeader(name) != header {
+			t.Errorf("%s: known=%v header=%q, want %q", name, knownColumn(name), defaultHeader(name), header)
 		}
 	}
 }

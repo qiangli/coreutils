@@ -86,3 +86,30 @@ func TestPSLinuxTimingRejectsOverflowAndEmptyWchan(t *testing.T) {
 		t.Fatalf("empty wait channel treated as a known running process: %#v", p)
 	}
 }
+
+// The BSD e option reads /proc/<pid>/environ, NUL-separated, into one
+// blank-separated string; without it the file is not read.
+func TestPSLinuxEnvironReadOnlyWithBSDe(t *testing.T) {
+	files := map[string]string{
+		"/proc/77/stat":    "77 (fixture) S 1 2 3 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 100 8192 2 0 0",
+		"/proc/77/environ": "PATH=/bin\x00HOME=/root\x00",
+	}
+	reads := map[string]int{}
+	readFile := func(name string) ([]byte, error) {
+		reads[name]++
+		if value, ok := files[name]; ok {
+			return []byte(value), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	p := process{pid: 77}
+	enrichWithReaderAndTiming(&p, readFile, linuxTiming{withEnv: true})
+	if !p.envKnown || p.env != "PATH=/bin HOME=/root" {
+		t.Fatalf("environ not parsed: %#v", p)
+	}
+	q := process{pid: 77}
+	enrichWithReaderAndTiming(&q, readFile, linuxTiming{})
+	if q.envKnown || reads["/proc/77/environ"] != 1 {
+		t.Fatalf("environ read without e: known %v, reads %d", q.envKnown, reads["/proc/77/environ"])
+	}
+}
