@@ -181,15 +181,6 @@ func TestInstallTDoesNotTreatExistingDirAsDirectory(t *testing.T) {
 	}
 }
 
-func TestInstallOwnershipFlagsUnsupported(t *testing.T) {
-	dir := t.TempDir()
-	write(t, filepath.Join(dir, "src"), "x")
-	_, errb, code := runTool(t, dir, "-o", "root", "src", "dst")
-	if code != 2 || !strings.Contains(errb, "-o/--owner and -g/--group") {
-		t.Fatalf("code=%d err=%q", code, errb)
-	}
-}
-
 // GNU install removes an existing destination before copying, so a
 // read-only destination is replaced rather than failing on open.
 func TestInstallReplacesReadOnlyDest(t *testing.T) {

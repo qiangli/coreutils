@@ -1,5 +1,5 @@
 // Package installcmd implements a practical GNU install(1) subset:
-// directory creation plus copying regular files with final chmod.
+// directory creation plus copying regular files with ownership and modes.
 // Supports backup (-b), compare (-C), preserve-timestamps (-p),
 // strip (-s, no-op), suffix (-S), and context (-Z, --preserve-context, no-op).
 package installcmd
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -33,6 +34,7 @@ type installer struct {
 	rc       *tool.RunContext
 	verbose  bool
 	mode     os.FileMode
+	uid, gid int
 	failed   bool
 	backupFn func(src, dst string) error // backup handler
 }
@@ -46,8 +48,8 @@ func run(rc *tool.RunContext, args []string) int {
 	targetDir := fs.StringP("target-directory", "t", "", "install into DIRECTORY")
 	noTargetDir := fs.BoolP("no-target-directory", "T", false, "treat DEST as a normal file")
 	verbose := fs.BoolP("verbose", "v", false, "print the name of each created file or directory")
-	owner := fs.StringP("owner", "o", "", "set ownership (not supported)")
-	group := fs.StringP("group", "g", "", "set group ownership (not supported)")
+	owner := fs.StringP("owner", "o", "", "set owner by name or numeric user ID")
+	group := fs.StringP("group", "g", "", "set group by name or numeric group ID")
 	backup := fs.BoolP("backup", "b", false, "make a backup of each existing destination file")
 	compare := fs.BoolP("compare", "C", false, "compare content; skip if identical")
 	preserveTimestamps := fs.BoolP("preserve-timestamps", "p", false, "apply source timestamps to destination")
@@ -66,13 +68,6 @@ func run(rc *tool.RunContext, args []string) int {
 	_ = preserveContext
 	_ = strip // no-op: no native strip support in pure-Go
 	_ = stripProgram
-	_ = unprivileged
-
-	if fs.Changed("owner") || fs.Changed("group") {
-		_ = owner
-		_ = group
-		return tool.NotSupported(rc, cmd, "-o/--owner and -g/--group (no shared ownership helper)")
-	}
 	if runtime.GOOS == "windows" && fs.Changed("mode") {
 		return tool.NotSupported(rc, cmd, "-m/--mode on windows (no POSIX mode bits; mapping to read-only would change the documented meaning)")
 	}
@@ -80,7 +75,28 @@ func run(rc *tool.RunContext, args []string) int {
 	if errCode >= 0 {
 		return errCode
 	}
-	in := &installer{rc: rc, verbose: *verbose, mode: mode}
+	in := &installer{rc: rc, verbose: *verbose, mode: mode, uid: -1, gid: -1}
+	if !*unprivileged {
+		if !supportsOwnership && (fs.Changed("owner") || fs.Changed("group")) {
+			return tool.NotSupported(rc, cmd, "-o/--owner and -g/--group on this platform (no POSIX ownership)")
+		}
+		if fs.Changed("owner") {
+			id, ok := resolveID(*owner, false)
+			if !ok {
+				in.errf("invalid user '%s'", *owner)
+				return 1
+			}
+			in.uid = id
+		}
+		if fs.Changed("group") {
+			id, ok := resolveID(*group, true)
+			if !ok {
+				in.errf("invalid group '%s'", *group)
+				return 1
+			}
+			in.gid = id
+		}
+	}
 
 	hasBackup := *backup
 	backupSuffix := *suffix
@@ -179,6 +195,42 @@ func allDigits(s string) bool {
 	return s != ""
 }
 
+func resolveID(spec string, group bool) (int, bool) {
+	number := strings.TrimPrefix(strings.TrimLeft(spec, " \t\n\r\v\f"), "+")
+	if !strings.ContainsRune(number, '_') {
+		if id, err := strconv.ParseUint(number, 0, 32); err == nil {
+			return ownershipID(id), true
+		}
+	}
+	if group {
+		entry, err := user.LookupGroup(spec)
+		if err != nil {
+			return -1, false
+		}
+		number = entry.Gid
+	} else {
+		entry, err := user.Lookup(spec)
+		if err != nil {
+			return -1, false
+		}
+		number = entry.Uid
+	}
+	id, err := strconv.ParseUint(number, 10, 32)
+	return ownershipID(id), err == nil
+}
+
+func ownershipID(id uint64) int {
+	// The all-ones uid_t/gid_t value means to leave that attribute alone.
+	if id == 1<<32-1 {
+		return -1
+	}
+	return int(id)
+}
+
+func (in *installer) setsOwnership() bool {
+	return in.uid != -1 || in.gid != -1
+}
+
 func makeBackup(rc *tool.RunContext, dst, suffix, config string) error {
 	backupName := dst + suffix
 	if _, err := os.Stat(rc.Path(dst)); os.IsNotExist(err) {
@@ -204,12 +256,30 @@ func (in *installer) makeDir(name string) {
 	if !in.rc.Effect(fmt.Sprintf("install directory and parents mode=%s", in.mode), name) {
 		return
 	}
-	created := !isDir(in.rc.Path(name))
-	if err := os.MkdirAll(in.rc.Path(name), 0o777); err != nil {
+	path := in.rc.Path(name)
+	created := !isDir(path)
+	var err error
+	if created && in.setsOwnership() {
+		if err = os.MkdirAll(filepath.Dir(filepath.Clean(path)), 0o777); err == nil {
+			err = os.Mkdir(path, 0o700)
+			if os.IsExist(err) && isDir(path) {
+				created, err = false, nil
+			}
+		}
+	} else {
+		err = os.MkdirAll(path, 0o777)
+	}
+	if err != nil {
 		in.errf("cannot create directory '%s': %s", name, reason(err))
 		return
 	}
-	if err := os.Chmod(in.rc.Path(name), in.mode); err != nil {
+	if in.setsOwnership() {
+		if err := os.Chown(path, in.uid, in.gid); err != nil {
+			in.errf("cannot change owner and permissions of '%s': %s", name, reason(err))
+			return
+		}
+	}
+	if err := os.Chmod(path, in.mode); err != nil {
 		in.errf("cannot change permissions of '%s': %s", name, reason(err))
 		return
 	}
@@ -266,7 +336,8 @@ func (in *installer) copyFile(src, dst string, parents, preserveTs, compare bool
 			return
 		}
 		dstData, err := os.ReadFile(in.rc.Path(dst))
-		if err == nil && bytes.Equal(srcData, dstData) {
+		if err == nil && bytes.Equal(srcData, dstData) &&
+			(!in.setsOwnership() || in.attributesMatch(in.rc.Path(dst))) {
 			in.verbosef("'%s' -> '%s' (unchanged, skipped)", src, dst)
 			return
 		}
@@ -299,12 +370,20 @@ func (in *installer) copyFile(src, dst string, parents, preserveTs, compare bool
 		return
 	}
 	defer inp.Close()
-	out, err := os.OpenFile(in.rc.Path(dst), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o777)
+	createMode := os.FileMode(0o777)
+	if in.setsOwnership() {
+		createMode = 0o600
+	}
+	out, err := os.OpenFile(in.rc.Path(dst), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, createMode)
 	if err != nil {
 		in.errf("cannot create regular file '%s': %s", dst, reason(err))
 		return
 	}
 	_, werr := io.Copy(out, inp)
+	var ownershipErr error
+	if werr == nil && in.setsOwnership() {
+		ownershipErr = out.Chown(in.uid, in.gid)
+	}
 	cerr := out.Close()
 	if werr != nil {
 		in.errf("error writing '%s': %s", dst, reason(werr))
@@ -312,6 +391,10 @@ func (in *installer) copyFile(src, dst string, parents, preserveTs, compare bool
 	}
 	if cerr != nil {
 		in.errf("error writing '%s': %s", dst, reason(cerr))
+		return
+	}
+	if ownershipErr != nil {
+		in.errf("cannot change ownership of '%s': %s", dst, reason(ownershipErr))
 		return
 	}
 	if err := os.Chmod(in.rc.Path(dst), in.mode); err != nil {

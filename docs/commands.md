@@ -26,7 +26,7 @@ File operations:
 | Command | Sources | Notes |
 |---|---|---|
 | cp | u-root | -r/-R, -p, -f, -n, -v |
-| install | fresh | -d, -D, -m, -v, -t, -T; ownership flags refused |
+| install | fresh | -d, -D, -m, -v, -t, -T; -o/--owner and -g/--group accept names and numeric IDs on Unix |
 | mv | guonaihong, u-root | -f, -n, -v |
 | rm | u-root | -r/-R, -f, -v, -i refused (interactive) |
 | mkdir | u-root | -p, -m, -v |
