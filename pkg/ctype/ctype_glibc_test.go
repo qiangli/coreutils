@@ -7,11 +7,13 @@ package ctype
 
 import (
 	"errors"
+	"fmt"
 	"runtime"
 	"sync"
 	"testing"
 
 	"github.com/ebitengine/purego"
+	"github.com/qiangli/coreutils/internal/localetest"
 )
 
 // --- an independent oracle -------------------------------------------------
@@ -81,7 +83,10 @@ func newOracle(t *testing.T, localeName string) (*oracle, error) {
 	newlocaleErrno := *errno
 	runtime.UnlockOSThread()
 	if o.loc == 0 {
-		return nil, classifyNewlocaleErrno(newlocaleErrno)
+		if localeName == localetest.GermanLatin1 && (newlocaleErrno == 0 || newlocaleErrno == errENOENT) {
+			return nil, ErrMissingLocale
+		}
+		return nil, fmt.Errorf("errno %d", newlocaleErrno)
 	}
 	t.Cleanup(func() { o.freelocale(o.loc) })
 	return o, nil
@@ -111,7 +116,8 @@ func requireOracle(t *testing.T, localeName string) *oracle {
 		if !errors.Is(providerErr, ErrMissingLocale) {
 			t.Fatalf("oracle reports locale %q missing; Open = (%v, %v), want ErrMissingLocale", localeName, p, providerErr)
 		}
-		t.Skipf("locale %q unavailable to both independent oracle and production provider", localeName)
+		localetest.SkipMissingGermanLatin1(t)
+		t.Fatalf("oracle and provider could not open locale %q, but its absence could not be confirmed", localeName)
 	}
 	if oracleErr != nil {
 		t.Fatalf("oracle: newlocale(%q): %v", localeName, oracleErr)

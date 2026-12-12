@@ -101,6 +101,9 @@ func TestVerifyCodesetNegative(t *testing.T) {
 }
 
 func TestClassifyNewlocaleErrnoExact(t *testing.T) {
+	if err := classifyNewlocaleErrno(0); !errors.Is(err, ErrMissingLocale) {
+		t.Errorf("cached lookup failure (errno 0) = %v, want ErrMissingLocale", err)
+	}
 	if err := classifyNewlocaleErrno(errENOENT); !errors.Is(err, ErrMissingLocale) {
 		t.Errorf("ENOENT = %v, want ErrMissingLocale", err)
 	}

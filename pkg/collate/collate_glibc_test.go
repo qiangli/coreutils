@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego"
+	"github.com/qiangli/coreutils/internal/localetest"
 )
 
 func TestEquivalenceSnapshotIsCompleteAndCaseConsistent(t *testing.T) {
@@ -118,14 +119,14 @@ func newOracle(t *testing.T) *oracle {
 		t.Fatal("oracle: __errno_location returned nil")
 	}
 	*errno = 0
-	o.collate = o.newlocale(1<<3, "de_DE.ISO-8859-1", 0)
+	o.collate = o.newlocale(1<<3, localetest.GermanLatin1, 0)
 	newlocaleErrno := *errno
 	runtime.UnlockOSThread()
 	if o.collate == 0 {
-		if errors.Is(classifyNewlocaleErrno(newlocaleErrno), ErrMissingLocale) {
-			t.Skipf("oracle: de_DE.ISO-8859-1 locale not installed (errno %d)", newlocaleErrno)
+		if newlocaleErrno == 0 || newlocaleErrno == errENOENT {
+			localetest.SkipMissingGermanLatin1(t)
 		}
-		t.Fatalf("oracle: newlocale failed with errno %d", newlocaleErrno)
+		t.Fatalf("oracle: newlocale(%q) failed with errno %d", localetest.GermanLatin1, newlocaleErrno)
 	}
 	t.Cleanup(func() { o.freelocale(o.collate) })
 	return o
@@ -147,7 +148,7 @@ func (o *oracle) sign(a, b string) int {
 // defects when the locale IS present.
 func openProvider(t *testing.T) *Provider {
 	t.Helper()
-	_ = newOracle(t) // If oracle fails, it skips; if it succeeds, glibc/locale must be present.
+	_ = newOracle(t) // A successful oracle lookup requires the provider lookup to succeed too.
 	p, err := Open("de_DE.ISO-8859-1")
 	if err != nil {
 		t.Fatalf("Open: %v (but oracle succeeded!)", err)

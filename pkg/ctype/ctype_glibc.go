@@ -246,12 +246,12 @@ func (b *libcBinding) newCtypeLocale(name string) (uintptr, error) {
 	return loc, nil
 }
 
-// classifyNewlocaleErrno maps a newlocale errno to a sentinel. ENOENT/EINVAL
-// are the "locale not installed / unusable" cases; anything else is still
-// treated as an initialization failure.
+// classifyNewlocaleErrno maps failures for the supported locale names and
+// masks. Older glibc can leave errno unchanged on a cached failed lookup
+// (bug 14247), so a zero after clearing errno also means unavailable data.
 func classifyNewlocaleErrno(errno int32) error {
 	switch errno {
-	case errENOENT, errEINVAL:
+	case 0, errENOENT, errEINVAL:
 		return ErrMissingLocale
 	default:
 		return ErrInitFailure
