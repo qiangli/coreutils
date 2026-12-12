@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -24,8 +25,15 @@ func TestLinuxDerivedValuesMatchHostGetconf(t *testing.T) {
 	}
 	// ARG_MAX is absent: since 9175655a it reports min(host, Bashy launch
 	// budget), pinned by TestArgMaxUsesStricterOfHostAndBashy.
+	// OPEN_MAX (and STREAM_MAX, which shares its code) is absent: it reports
+	// this process's RLIMIT_NOFILE soft limit, and the Go runtime raises that
+	// limit to hard-1 at startup while restoring the original only for
+	// exec'd children. The host getconf below is such a child, so it reports
+	// the pre-raise limit and can never match an in-process query on a host
+	// whose soft limit started below hard-1. It is pinned against the
+	// process limit instead by TestLinuxOpenMaxReportsProcessSoftLimit.
 	for _, name := range []string{
-		"CHILD_MAX", "CLK_TCK", "NGROUPS_MAX", "OPEN_MAX",
+		"CHILD_MAX", "CLK_TCK", "NGROUPS_MAX",
 		"PAGESIZE", "PAGE_SIZE", "SIGQUEUE_MAX", "_NPROCESSORS_CONF",
 		"_NPROCESSORS_ONLN",
 	} {
@@ -37,6 +45,37 @@ func TestLinuxDerivedValuesMatchHostGetconf(t *testing.T) {
 		got, stderr, code := runCmd(t, name)
 		if code != 0 || stderr != "" || got != want {
 			t.Errorf("%s = (%q, %q, %d), host getconf %q", name, got, stderr, code, want)
+		}
+	}
+}
+
+// OPEN_MAX is sysconf(_SC_OPEN_MAX): the calling process's RLIMIT_NOFILE
+// soft limit. Lower that limit to a value chosen by this test and require
+// OPEN_MAX and STREAM_MAX (same code path) to follow it exactly, so the
+// check does not depend on the host's configured limits.
+func TestLinuxOpenMaxReportsProcessSoftLimit(t *testing.T) {
+	var orig unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_NOFILE, &orig); err != nil {
+		t.Fatalf("get RLIMIT_NOFILE: %v", err)
+	}
+	if orig.Cur < 128 {
+		t.Skipf("soft RLIMIT_NOFILE %d is too low to lower for the OPEN_MAX check", orig.Cur)
+	}
+	want := orig.Cur / 2
+	lowered := orig
+	lowered.Cur = want
+	if err := unix.Setrlimit(unix.RLIMIT_NOFILE, &lowered); err != nil {
+		t.Fatalf("lower RLIMIT_NOFILE to %d: %v", want, err)
+	}
+	t.Cleanup(func() {
+		if err := unix.Setrlimit(unix.RLIMIT_NOFILE, &orig); err != nil {
+			t.Errorf("restore RLIMIT_NOFILE: %v", err)
+		}
+	})
+	for _, name := range []string{"OPEN_MAX", "STREAM_MAX"} {
+		got, stderr, code := runCmd(t, name)
+		if code != 0 || stderr != "" || got != strconv.FormatUint(want, 10) {
+			t.Errorf("%s = (%q, %q, %d), want (%q, empty, 0)", name, got, stderr, code, strconv.FormatUint(want, 10))
 		}
 	}
 }
