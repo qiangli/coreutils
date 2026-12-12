@@ -2,7 +2,7 @@ module github.com/qiangli/coreutils
 
 go 1.27
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // Sibling-path replace: ../sh resolves to the sh submodule inside the dhnt
 // umbrella, and to a flat sibling clone in a standalone checkout. Same
