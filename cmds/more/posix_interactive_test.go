@@ -526,7 +526,7 @@ func TestPOSIXEOFDispatch(t *testing.T) {
 	}
 	var navOut, navErr bytes.Buffer
 	navPager := &pager{
-		rc: &tool.RunContext{Ctx: context.Background(), Dir: navDir, Stdio: tool.Stdio{Out: &navOut, Err: &navErr}},
+		rc:  &tool.RunContext{Ctx: context.Background(), Dir: navDir, Stdio: tool.Stdio{Out: &navOut, Err: &navErr}},
 		out: bufio.NewWriter(&navOut), o: options{screenful: 2, width: 80},
 		files: []string{"first", "last"}, marks: make(map[byte]displayPosition), suppressCommands: make(map[int]bool),
 	}

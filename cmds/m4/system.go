@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/qiangli/coreutils/shell"
 	"github.com/qiangli/bash/expand"
 	"github.com/qiangli/bash/interp"
 	"github.com/qiangli/bash/syntax"
+	"github.com/qiangli/coreutils/shell"
 )
 
 // runSystem executes syscmd text with the repository's pure-Go POSIX shell.

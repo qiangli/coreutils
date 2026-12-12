@@ -57,10 +57,10 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/qiangli/bash/pathconv"
 	"github.com/qiangli/coreutils/cmds/posixproviders/internal/ctagsfifo"
 	"github.com/qiangli/coreutils/pkg/posixprovider"
 	"github.com/qiangli/coreutils/tool"
-	"github.com/qiangli/bash/pathconv"
 )
 
 // BuildScriptEnv names an explicit path to the build recipe, for a deployment

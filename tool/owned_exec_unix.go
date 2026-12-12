@@ -3,8 +3,8 @@
 package tool
 
 import (
-	"golang.org/x/sys/unix"
 	"github.com/qiangli/bash/interp/ownedexec"
+	"golang.org/x/sys/unix"
 	"os"
 	"os/exec"
 	"strconv"

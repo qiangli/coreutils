@@ -5,8 +5,8 @@ package getconfcmd
 import (
 	"strconv"
 
-	"github.com/qiangli/coreutils/tool"
 	"github.com/qiangli/bash/execbudget"
+	"github.com/qiangli/coreutils/tool"
 )
 
 // Windows has no sysconf/pathconf. Rather than invent host numbers, the

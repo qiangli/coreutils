@@ -15,14 +15,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/mattn/go-runewidth"
+	"github.com/qiangli/bash/expand"
+	"github.com/qiangli/bash/interp"
+	"github.com/qiangli/bash/syntax"
 	"github.com/qiangli/coreutils/pkg/bre"
 	"github.com/qiangli/coreutils/pkg/collate"
 	"github.com/qiangli/coreutils/pkg/ctype"
 	"github.com/qiangli/coreutils/tool"
 	"golang.org/x/term"
-	"github.com/qiangli/bash/expand"
-	"github.com/qiangli/bash/interp"
-	"github.com/qiangli/bash/syntax"
 )
 
 type ttyChannel struct {
