@@ -28,6 +28,13 @@ func TestWhoNativeLinuxDifferential(t *testing.T) {
 	if _, err := os.Stat(reference); err != nil {
 		t.Skip("native differential requires /usr/bin/who")
 	}
+	// The reference must be GNU who: other implementations (for example the
+	// Rust coreutils that Ubuntu 26.04 ships as /usr/bin/who) print nothing
+	// for a utmp FILE operand, which is a different reference, not a bashy
+	// defect.
+	if v, err := exec.Command(reference, "--version").Output(); err != nil || !strings.Contains(string(v), "GNU coreutils") {
+		t.Skipf("native differential requires GNU who as %s (found %q); run on a host whose who is GNU coreutils", reference, strings.SplitN(string(v), "\n", 2)[0])
+	}
 	dir := t.TempDir()
 	gen := filepath.Join(dir, "mkutmp")
 	fixture := filepath.Join(dir, "utmp")
