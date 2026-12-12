@@ -46,7 +46,7 @@ The final S561 integrated Profile D run recorded 9,270 PASS-group outcomes
 out of 9,337, with 4 FAIL, 54 UNRESOLVED and 9 INSPECT (67 non-passes),
 no regression. This is evidence for the exact assembled candidate, not
 certification of this library or every catalog interface.
-[Current status](docs/posix-vsc-pcts-status.md) and [S571](https://github.com/dhnt/umbrella/blob/main/docs/plan-s571-posix-certification-readiness.md) track
+[Current status](docs/posix-vsc-pcts-status.md) and [S571](https://github.com/dhnt/bashy/blob/main/docs/plan-s571-posix-certification-readiness.md) track
 remaining authority/manual decisions and certification readiness.
 
 The pure-Go [`cmds/localedef` applet](docs/localedef-parser.md) compiles locale

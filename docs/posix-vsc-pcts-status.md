@@ -13,7 +13,7 @@ zero external utility providers, plus Go `gencat`. Full-catalog availability
 counts and earlier diagnostic denominators are separate from this claim.
 
 [Source evidence](https://github.com/qiangli/bashy/blob/main/docs/s561/a4-licensed-results.md) retains the exact candidate and artifact record.
-[S571](https://github.com/dhnt/umbrella/blob/main/docs/plan-s571-posix-certification-readiness.md) owns S355 authority rulings for 53 symlink setup results,
+[S571](https://github.com/dhnt/bashy/blob/main/docs/plan-s571-posix-certification-readiness.md) owns S355 authority rulings for 53 symlink setup results,
 `man:4` and four `more` failures, plus S377-supported manual decisions for
 nine current-journal INSPECT results. Packets remain unsent; full readiness
 and certification remain open. Preserve raw codes separately from dispositions.
