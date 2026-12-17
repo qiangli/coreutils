@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"github.com/qiangli/coreutils/tool"
 )
 
@@ -764,5 +765,22 @@ func TestTimeWordSorting(t *testing.T) {
 	if code != 0 || len(lines) != 3 ||
 		!strings.Contains(lines[1], "bb") || !strings.Contains(lines[2], "aa") {
 		t.Errorf("ls -ltu = (%q, %d), want access-time order bb,aa", out, code)
+	}
+}
+
+// An empty symbolic link (POSIX allows one; pkg/emptylink stores it where
+// the host refuses) is listed by -l with its empty contents and length 0.
+func TestLsLongEmptySymlink(t *testing.T) {
+	dir := t.TempDir()
+	if err := emptylink.Symlink("", filepath.Join(dir, "emptysymlink")); err != nil {
+		t.Skipf("symbolic links unavailable: %v", err)
+	}
+	out, _, code := runToolAt(t, dir, "-l", "emptysymlink")
+	out = strings.TrimRight(out, "\n")
+	if code != 0 || !strings.HasSuffix(out, "emptysymlink -> ") {
+		t.Fatalf("ls -l = (%q, %d), want a line ending in %q", out, code, "emptysymlink -> ")
+	}
+	if f := strings.Fields(out); len(f) < 5 || f[4] != "0" {
+		t.Errorf("ls -l size field = %q, want 0", out)
 	}
 }

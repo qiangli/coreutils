@@ -190,6 +190,9 @@ type entry struct {
 	info   os.FileInfo
 	tm     time.Time // the --time/-c/-u-selected timestamp
 	target string    // symlink target, filled only for -l
+	// emptyTarget: the link was read and its contents are the empty string
+	// (POSIX allows such a link); -l then still writes " -> " and a length of 0.
+	emptyTarget bool
 }
 
 // GetFlagSet returns the FlagSet containing all ls options, configured with the given command name.
@@ -660,7 +663,9 @@ func runWithLocale(rc *tool.RunContext, args []string, openCollator collatorOpen
 			continue
 		}
 		if opt.long && e.info.Mode()&os.ModeSymlink != 0 {
-			e.target, _ = emptylink.Readlink(full)
+			var rerr error
+			e.target, rerr = emptylink.Readlink(full)
+			e.emptyTarget = rerr == nil && e.target == ""
 		}
 		files = append(files, e)
 	}
@@ -861,7 +866,9 @@ func (l *lister) listDirWithAncestors(display, full string, header, commandLine 
 		}
 		e := entry{name: name, path: p, info: fi}
 		if l.opt.long && l.opt.deref != dereferenceAll && fi.Mode()&os.ModeSymlink != 0 {
-			e.target, _ = emptylink.Readlink(p)
+			var rerr error
+			e.target, rerr = emptylink.Readlink(p)
+			e.emptyTarget = rerr == nil && e.target == ""
 		}
 		e.tm = l.entryTime(e)
 		ents = append(ents, e)
@@ -981,8 +988,11 @@ func (l *lister) printBlock(ents []entry, withTotal bool) {
 			mtime:  timeString(e.tm.In(l.loc), now, opt.timeStyle),
 			name:   displayName(e, opt),
 		}
-		if e.info.Mode()&os.ModeSymlink != 0 && e.target != "" {
+		if e.info.Mode()&os.ModeSymlink != 0 && (e.target != "" || e.emptyTarget) {
 			r.name += " -> " + quoteControl(e.target, opt)
+		}
+		if e.emptyTarget {
+			r.size = "0"
 		}
 		nlinkW = max(nlinkW, len(r.nlink))
 		if !opt.noOwner {
