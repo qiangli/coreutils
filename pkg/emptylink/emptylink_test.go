@@ -113,3 +113,33 @@ func TestOrdinaryTargetUntouched(t *testing.T) {
 		t.Errorf("Readlink(absent) = %v", err)
 	}
 }
+
+func TestThrough(t *testing.T) {
+	skipWindows(t)
+	refuseEmpty(t)
+	dir := t.TempDir()
+	if err := Symlink("", filepath.Join(dir, "empty")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("sub", filepath.Join(dir, "plain")); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{
+		{"empty/tmp/file", true},
+		{"empty/file", true},
+		{"empty", false}, // the link itself is the last component
+		{"sub/missing", false},
+		{"plain/missing", false},
+		{"missing/file", false},
+	} {
+		if got := Through(filepath.Join(dir, tc.path)); got != tc.want {
+			t.Errorf("Through(%q) = %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}

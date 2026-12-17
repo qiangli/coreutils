@@ -124,6 +124,14 @@ func runWithOpener(rc *tool.RunContext, args []string, open regularFileOpener) i
 			if errors.As(err, &formatErr) {
 				_, _ = fmt.Fprintf(rc.Err, "file: %v\n", formatErr)
 				status = 1
+			} else if errors.Is(err, os.ErrNotExist) && emptylink.Through(rc.Path(name)) {
+				// XBD 4.13: resolving through an empty symbolic link is
+				// a pathname resolution error, not a missing operand: a
+				// diagnostic on standard error, no standard-output line,
+				// and a non-zero exit status.
+				_, _ = fmt.Fprintf(rc.Err, "file: %s: %v\n", name, tool.SysErr(err))
+				status = 1
+				continue
 			} else {
 				// XCU file: nonexistent, unreadable, or undetermined
 				// operands SHALL NOT affect the exit status; the

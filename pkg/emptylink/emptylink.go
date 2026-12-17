@@ -66,3 +66,30 @@ func Readlink(name string) (string, error) {
 	}
 	return target, err
 }
+
+// Through reports whether resolving path passes through an empty symbolic
+// link: a component before the last one is a symbolic link whose contents
+// are empty (or the stand-in). A utility calls it after resolution failed,
+// to tell this failure from an ordinary missing file: XBD 4.13 makes it a
+// pathname resolution error, which a utility reports as a diagnostic and a
+// non-zero exit status.
+func Through(path string) bool {
+	clean := filepath.Clean(path)
+	for i := 1; i < len(clean); i++ {
+		if !os.IsPathSeparator(clean[i]) {
+			continue
+		}
+		prefix := clean[:i]
+		info, err := os.Lstat(prefix)
+		if err != nil {
+			return false
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		if target, err := Readlink(prefix); err == nil && target == "" {
+			return true
+		}
+	}
+	return false
+}
