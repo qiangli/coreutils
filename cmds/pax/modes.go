@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"os"
 	"path/filepath"
@@ -478,7 +479,7 @@ func extractOne(rc *tool.RunContext, o *options, h *tar.Header, r io.Reader, tar
 		return &pendingDirectoryAttributes{name: h.Name, path: target, attrs: attrs, normalMode: normalMode}, nil
 	case tar.TypeSymlink:
 		_ = os.Remove(target)
-		if err := os.Symlink(h.Linkname, target); err != nil {
+		if err := emptylink.Symlink(h.Linkname, target); err != nil {
 			return nil, err
 		}
 		symlink = true
@@ -2000,7 +2001,7 @@ func copyOneByLink(rc *tool.RunContext, o *options, e walkEntry, target string) 
 		if err != nil {
 			return nil, sourceTraversalErr(err)
 		}
-		if err := os.Symlink(link, target); err != nil {
+		if err := emptylink.Symlink(link, target); err != nil {
 			return nil, err
 		}
 	default:

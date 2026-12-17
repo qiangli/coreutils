@@ -3,6 +3,7 @@ package paxcmd
 import (
 	"errors"
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"os"
 	"path"
 	"path/filepath"
@@ -234,7 +235,7 @@ func openSourceFile(rc *tool.RunContext, member, full string) (*os.File, error) 
 }
 
 func readSourceLink(rc *tool.RunContext, member, full string) (string, error) {
-	target, err := os.Readlink(full)
+	target, err := emptylink.Readlink(full)
 	if err == nil || !rootRelativeSource(rc, member, full) {
 		return target, err
 	}

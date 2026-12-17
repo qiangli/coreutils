@@ -6,6 +6,7 @@ import (
 	"archive/tar"
 	"errors"
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"io/fs"
 	"os"
@@ -103,7 +104,7 @@ type FS interface {
 type OSFS struct{}
 
 func (OSFS) Lstat(path string) (fs.FileInfo, error) { return os.Lstat(path) }
-func (OSFS) Readlink(path string) (string, error)   { return os.Readlink(path) }
+func (OSFS) Readlink(path string) (string, error)   { return emptylink.Readlink(path) }
 
 // ReadManifest reads a tar/ustar/pax stream and returns its member list.
 // The Go tar reader already folds pax extended headers into the returned

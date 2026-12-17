@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"os"
 	"sort"
@@ -249,7 +250,7 @@ func identify(rc *tool.RunContext, name string, noFollow, minimal bool, plan tes
 }
 
 func describeSymlink(path string) (string, error) {
-	target, err := os.Readlink(path)
+	target, err := emptylink.Readlink(path)
 	if err != nil {
 		return "", err
 	}

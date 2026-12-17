@@ -12,6 +12,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"os"
 	"path/filepath"
@@ -608,7 +609,7 @@ func copyRegularData(dst io.Writer, src io.Reader) (readErr, writeErr error) {
 
 func (c *copier) copySymlink(src, dst string, fi os.FileInfo) {
 	sp, dp := c.path(src), c.path(dst)
-	target, err := os.Readlink(sp)
+	target, err := emptylink.Readlink(sp)
 	if err != nil {
 		c.errf("cannot read symbolic link '%s': %s", src, reason(err))
 		return
@@ -648,7 +649,7 @@ func (c *copier) copySymlink(src, dst string, fi os.FileInfo) {
 	if !c.prepareParent(dst) {
 		return
 	}
-	if err := os.Symlink(target, dp); err != nil {
+	if err := emptylink.Symlink(target, dp); err != nil {
 		c.errf("cannot create symbolic link '%s': %s", dst, reason(err))
 		return
 	}

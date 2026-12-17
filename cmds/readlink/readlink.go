@@ -10,7 +10,7 @@ package readlinkcmd
 
 import (
 	"fmt"
-	"os"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 
 	"github.com/qiangli/coreutils/tool"
 )
@@ -79,7 +79,7 @@ func resolveOne(rc *tool.RunContext, operand string, mode byte) (string, error) 
 	if mode == 0 {
 		// Plain mode: the operand must be a symlink; print its stored
 		// target verbatim (relative targets stay relative).
-		return os.Readlink(rc.Path(operand))
+		return emptylink.Readlink(rc.Path(operand))
 	}
 	abs, err := absOperand(rc, operand)
 	if err != nil {

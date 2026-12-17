@@ -11,6 +11,7 @@ package statcmd
 
 import (
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"os"
 	"runtime"
@@ -146,7 +147,7 @@ func gather(path, name string, fi os.FileInfo) *fileMeta {
 func gatherNoFollow(path, name string, fi os.FileInfo) *fileMeta {
 	m := gather(path, name, fi)
 	if fi.Mode()&os.ModeSymlink != 0 {
-		m.target, _ = os.Readlink(path)
+		m.target, _ = emptylink.Readlink(path)
 	}
 	return m
 }

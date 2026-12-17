@@ -12,6 +12,7 @@ package mvcmd
 import (
 	"bufio"
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"os"
 	"path/filepath"
@@ -519,12 +520,12 @@ func (m *mover) copyNode(src, dst string) bool {
 		m.preserveAttrs(dst, dp, fi)
 		return ok
 	case fi.Mode()&os.ModeSymlink != 0:
-		target, err := os.Readlink(sp)
+		target, err := emptylink.Readlink(sp)
 		if err != nil {
 			m.errf("cannot read symbolic link '%s': %s", src, reason(err))
 			return false
 		}
-		if err := os.Symlink(target, dp); err != nil {
+		if err := emptylink.Symlink(target, dp); err != nil {
 			m.errf("cannot create symbolic link '%s': %s", dst, reason(err))
 			return false
 		}

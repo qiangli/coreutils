@@ -21,6 +21,7 @@ package lscmd
 
 import (
 	"fmt"
+	"github.com/qiangli/coreutils/pkg/emptylink"
 	"io"
 	"os"
 	"path/filepath"
@@ -659,7 +660,7 @@ func runWithLocale(rc *tool.RunContext, args []string, openCollator collatorOpen
 			continue
 		}
 		if opt.long && e.info.Mode()&os.ModeSymlink != 0 {
-			e.target, _ = os.Readlink(full)
+			e.target, _ = emptylink.Readlink(full)
 		}
 		files = append(files, e)
 	}
@@ -860,7 +861,7 @@ func (l *lister) listDirWithAncestors(display, full string, header, commandLine 
 		}
 		e := entry{name: name, path: p, info: fi}
 		if l.opt.long && l.opt.deref != dereferenceAll && fi.Mode()&os.ModeSymlink != 0 {
-			e.target, _ = os.Readlink(p)
+			e.target, _ = emptylink.Readlink(p)
 		}
 		e.tm = l.entryTime(e)
 		ents = append(ents, e)
