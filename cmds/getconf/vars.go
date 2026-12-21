@@ -220,10 +220,12 @@ func systemValue(name string) (string, bool) {
 	if target, ok := compatibilityAliases[name]; ok {
 		name = target
 	}
-	// These optional development environments are outside the certified base
-	// XCU claim. Report the shipped product's capability, not the host libc's.
+	// These options are outside the certified base XCU claim. Report the
+	// shipped product's claim, not the host libc's: getconf must agree with
+	// the conformance statement. The localedef utility ships, but the
+	// POSIX2_LOCALEDEF option is not claimed.
 	switch name {
-	case "_POSIX2_UPE", "_POSIX2_SW_DEV", "_POSIX2_C_DEV", "_POSIX2_FORT_DEV":
+	case "_POSIX2_UPE", "_POSIX2_SW_DEV", "_POSIX2_C_DEV", "_POSIX2_FORT_DEV", "_POSIX2_LOCALEDEF":
 		return undefined, true
 	}
 	if s, ok := platformConfstrValue(name); ok {

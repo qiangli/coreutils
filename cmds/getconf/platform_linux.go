@@ -15,11 +15,6 @@ import (
 // Do not mistake Go's target ABI for a glibc (or musl) conformance statement.
 func platformValue(name string) (string, bool) {
 	switch name {
-	case "_POSIX2_LOCALEDEF":
-		// Bashy's Linux localedef provider compiles glibc locale definitions;
-		// advertise the capability the product supplies rather than libc's
-		// inaccessible sysconf table.
-		return strconv.FormatInt(posix2Version, 10), true
 	case "INT_MAX":
 		// Every Linux userspace ABI supported by this Go build uses a 32-bit
 		// C int. This is an ABI constant, not an inferred libc capability.
