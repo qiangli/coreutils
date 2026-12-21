@@ -73,6 +73,43 @@ func TestFormatFileType(t *testing.T) {
 	}
 }
 
+// %A is the access rights in human-readable form (GNU stat), the same
+// string the default output shows (todo 378d873f: it was refused as an
+// unsupported directive).
+func TestFormatPermissionString(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skipf("POSIX permission bits are not faithful on windows")
+	}
+	dir := t.TempDir()
+	p := write(t, dir, "f", "x")
+	if err := os.Chmod(p, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := filepath.Join(dir, "d")
+	if err := os.Mkdir(d, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(d, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("f", filepath.Join(dir, "l")); err != nil {
+		t.Fatal(err)
+	}
+	out, errOut, code := runToolAt(t, dir, "-c", "%A %n", "f", "d")
+	if code != 0 || out != "-rw------- f\ndrwx------ d\n" {
+		t.Fatalf("stat -c '%%A %%n' f d = (%q, %q, %d)", out, errOut, code)
+	}
+	out, _, code = runToolAt(t, dir, "-c", "%A", "l")
+	if code != 0 || !strings.HasPrefix(out, "l") {
+		t.Fatalf("stat -c %%A on a symlink = (%q, %d), want lstat's l... string", out, code)
+	}
+	// The same string the default output prints after the octal mode.
+	def, _, _ := runToolAt(t, dir, "f")
+	if !strings.Contains(def, "(0600/-rw-------)") {
+		t.Fatalf("default output %q does not carry the same permission string", def)
+	}
+}
+
 func TestFormatSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skipf("symlink creation needs privileges on windows")

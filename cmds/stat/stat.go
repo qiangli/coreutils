@@ -152,7 +152,7 @@ func gatherNoFollow(path, name string, fi os.FileInfo) *fileMeta {
 	return m
 }
 
-const supported = "%nsFaUGugxyzih"
+const supported = "%nsFaAUGugxyzih"
 
 func checkFormat(rc *tool.RunContext, format string) int {
 	for i := 0; i < len(format); i++ {
@@ -198,6 +198,10 @@ func expandFormatStr(rc *tool.RunContext, format string, m *fileMeta) string {
 			b.WriteString(m.fileType)
 		case 'a':
 			b.WriteString(strconv.FormatUint(uint64(m.permBits), 8))
+		case 'A':
+			// Access rights in human-readable form (GNU stat), the same
+			// string the default output shows after the octal mode.
+			b.WriteString(m.modeStr)
 		case 'U':
 			b.WriteString(m.uname)
 		case 'G':
