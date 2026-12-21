@@ -113,6 +113,7 @@ Actions:
   -print                    print path, newline-terminated (default)
   -print0                   print path, NUL-terminated
   -prune                    do not descend into matched directories
+  -quit                     stop at once: no further test, action, file or path
   -exec UTIL [ARG...] ;     run UTIL, {} replaced by the current path;
                             true when it exits 0
   -exec UTIL [ARG...] {} +  run UTIL with batches of paths appended
@@ -231,6 +232,9 @@ leading:
 		w.matcher = ignore.New(rc.Dir)
 	}
 	for _, sp := range paths {
+		if w.quit {
+			break
+		}
 		w.walkRoot(sp)
 	}
 	// -exec ... {} + accumulates paths; run whatever is still pending.
@@ -371,6 +375,8 @@ func (p *parser) primary() (expr, error) {
 		return &printExpr{nul: true}, nil
 	case "-prune":
 		return pruneExpr{}, nil
+	case "-quit":
+		return quitExpr{}, nil
 	case "-depth":
 		p.depthFirst = true
 		return trueExpr{}, nil
@@ -834,11 +840,12 @@ func (n *notExpr) eval(c *fctx) bool { return !n.e.eval(c) }
 
 type andExpr struct{ l, r expr }
 
-func (a *andExpr) eval(c *fctx) bool { return a.l.eval(c) && a.r.eval(c) }
+// After -quit nothing more is evaluated: GNU and BSD find stop at once.
+func (a *andExpr) eval(c *fctx) bool { return a.l.eval(c) && !c.w.quit && a.r.eval(c) }
 
 type orExpr struct{ l, r expr }
 
-func (o *orExpr) eval(c *fctx) bool { return o.l.eval(c) || o.r.eval(c) }
+func (o *orExpr) eval(c *fctx) bool { return o.l.eval(c) || (!c.w.quit && o.r.eval(c)) }
 
 type printExpr struct{ nul bool }
 
@@ -850,6 +857,17 @@ func (p *printExpr) eval(c *fctx) bool {
 	if _, err := io.WriteString(c.w.rc.Out, c.path+term); err != nil {
 		c.w.noteWriteErr(err)
 	}
+	return true
+}
+
+// quitExpr is -quit (GNU, BSD): stop at once. No further expression is
+// evaluated, no further file or path operand is visited; pending
+// -exec ... {} + command lines still run, and the exit status is what the
+// errors so far make it.
+type quitExpr struct{}
+
+func (quitExpr) eval(c *fctx) bool {
+	c.w.quit = true
 	return true
 }
 
@@ -1390,6 +1408,7 @@ type walker struct {
 	xdev       bool
 	follow     byte // 'P', 'H' or 'L'
 	errored    bool
+	quit       bool  // -quit was evaluated: visit nothing more
 	writeErr   error // first failed write to standard output
 	stdin      *bufio.Reader
 	matcher    *ignore.Matcher // --agentic path filter (nil = off, skips nothing)
@@ -1474,7 +1493,7 @@ func (w *walker) visit(disp, osPath string, rel []string, info fs.FileInfo, dept
 	if !w.depthFirst && depth >= w.minDepth {
 		c := &fctx{path: disp, osPath: osPath, rel: rel, info: info, w: w}
 		w.e.eval(c)
-		if c.pruned {
+		if c.pruned || w.quit {
 			descend = false
 		}
 	}
@@ -1496,6 +1515,9 @@ func (w *walker) visit(disp, osPath string, rel []string, info fs.FileInfo, dept
 			childAnc = append(ancestors, info)
 		}
 		for _, ent := range ents {
+			if w.quit {
+				break
+			}
 			childOS := filepath.Join(osPath, ent.Name())
 			childRel := append(append([]string(nil), rel...), ent.Name())
 			childDisp := disp + "/" + ent.Name()
@@ -1526,7 +1548,7 @@ func (w *walker) visit(disp, osPath string, rel []string, info fs.FileInfo, dept
 		}
 	}
 
-	if w.depthFirst && depth >= w.minDepth {
+	if w.depthFirst && depth >= w.minDepth && !w.quit {
 		c := &fctx{path: disp, osPath: osPath, rel: rel, info: info, w: w}
 		w.e.eval(c)
 	}
