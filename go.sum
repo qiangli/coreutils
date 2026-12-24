@@ -64,6 +64,8 @@ github.com/power-devops/perfstat v0.0.0-20240221224432-82ca36839d55/go.mod h1:Om
 github.com/prometheus/client_model v0.0.0-20190812154241-14fe0d1b01d4/go.mod h1:xMI15A0UPsDsEKsMN9yxemIoYk6Tm2C1GtYGdfGttqA=
 github.com/qiangli/bash v0.0.0-20261224055335-b4ef522fb7ab h1:u5cFjFwq0OPGKPTYJ1j2Ii3oR/kZGL5cO/Fd/uA+zmc=
 github.com/qiangli/bash v0.0.0-20261224055335-b4ef522fb7ab/go.mod h1:wUD3xASzFyV1W23eTu18dZgQv+P8neWbii4zmCvI0hI=
+github.com/qiangli/bash v0.0.0-20261224114622-e47019440c7e h1:TPNAdFmyPPc3sJOC2D1Ml4eijWNMf6lSvQ2vPrX2CRM=
+github.com/qiangli/bash v0.0.0-20261224114622-e47019440c7e/go.mod h1:wUD3xASzFyV1W23eTu18dZgQv+P8neWbii4zmCvI0hI=
 github.com/robfig/cron/v3 v3.0.1 h1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=
 github.com/robfig/cron/v3 v3.0.1/go.mod h1:eQICP3HwyT7UooqI/z+Ov+PtYAWygg1TEWWzGIFLtro=
 github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=
