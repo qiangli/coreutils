@@ -46,6 +46,7 @@ func run(rc *tool.RunContext, args []string) int {
 	separator := fs.StringP("separator", "t", "", "use SEP as record separator instead of newline")
 	additionalSuffix := fs.StringP("additional-suffix", "", "", "additional suffix to append to output file names")
 	verbose := fs.BoolP("verbose", "", false, "print a diagnostic just before each output file is opened")
+	unbuffered := fs.BoolP("unbuffered", "u", false, "immediately copy input to output with '-n r/...'")
 	filter := fs.StringP("filter", "", "", "write to shell COMMAND; file name is $FILE")
 	hexSuffix := fs.BoolP("", "x", false, "use hexadecimal suffixes (shorthand for --hex-suffixes)")
 	var operands []string
@@ -117,7 +118,7 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	} else {
 		path := rc.Path(file)
-		if fs.Changed("number") && !chunkInputHasKnownSize(path) {
+		if fs.Changed("number") && !strings.HasPrefix(*chunksV, "r/") && !chunkInputHasKnownSize(path) {
 			fmt.Fprintf(rc.Err, "split: %s: cannot determine file size\n", file)
 			return 1
 		}
@@ -179,6 +180,19 @@ func run(rc *tool.RunContext, args []string) int {
 		if code >= 0 {
 			return code
 		}
+		if !fs.Changed("suffix-length") && !posix && k == 0 {
+			w := 2
+			capacity := int64(radix) * int64(radix)
+			for capacity < n {
+				w++
+				if capacity > math.MaxInt64/int64(radix) {
+					break
+				}
+				capacity *= int64(radix)
+			}
+			sfx.fixed = w
+		}
+		_ = *unbuffered
 		err = splitChunks(in, out, rc.Out, k, n, mode, *elideEmpty, []byte(*separator))
 	default:
 		lines := int64(1000)
@@ -345,7 +359,7 @@ func (s *suffixer) next() (string, error) {
 			}
 			return fmt.Sprintf("%0*x", s.fixed, idx), nil
 		}
-		return fmt.Sprintf("%x", idx), nil
+		return fmt.Sprintf("%02x", idx), nil
 	}
 	idx := s.idx
 	s.idx++

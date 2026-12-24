@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -381,7 +382,7 @@ func TestSplitNewFlags(t *testing.T) {
 		t.Fatalf("--hex-suffixes: code=%d", code)
 	}
 	got2 := listFiles(t, dir2)
-	if len(got2) != 3 || got2[0] != "x0" || got2[1] != "x1" || got2[2] != "x2" {
+	if len(got2) != 3 || got2[0] != "x00" || got2[1] != "x01" || got2[2] != "x02" {
 		t.Fatalf("--hex-suffixes files: %v", got2)
 	}
 
@@ -392,7 +393,7 @@ func TestSplitNewFlags(t *testing.T) {
 		t.Fatalf("split -x: code=%d", code)
 	}
 	got2b := listFiles(t, dir2b)
-	if len(got2b) != 2 || got2b[0] != "x0" || got2b[1] != "x1" {
+	if len(got2b) != 2 || got2b[0] != "x00" || got2b[1] != "x01" {
 		t.Fatalf("-x files: %v", got2b)
 	}
 
@@ -552,6 +553,62 @@ func TestSplitRoundRobin(t *testing.T) {
 		if _, _, code := runTool(t, "", sample, "-n", bad); code != 2 {
 			t.Errorf("split -n %s: code=%d, want 2", bad, code)
 		}
+	}
+}
+
+func TestSplitGNUGapsA7D3C91E(t *testing.T) {
+	// -u / --unbuffered with -n r/N accepted and produces identical output.
+	dir := t.TempDir()
+	_, errb, code := runTool(t, dir, "1\n2\n3\n4\n", "-u", "-n", "r/2")
+	if code != 0 {
+		t.Fatalf("split -u -n r/2: code=%d stderr=%q", code, errb)
+	}
+	if readFile(t, dir, "xaa") != "1\n3\n" || readFile(t, dir, "xab") != "2\n4\n" {
+		t.Fatalf("split -u -n r/2 wrong output: %q / %q", readFile(t, dir, "xaa"), readFile(t, dir, "xab"))
+	}
+
+	// -n r/N on a FIFO/pipe (no known stat size) succeeds without "cannot determine file size".
+	if mkfifoBin, err := exec.LookPath("mkfifo"); err == nil {
+		dirPipe := t.TempDir()
+		fifo := filepath.Join(dirPipe, "p.fifo")
+		if err := exec.Command(mkfifoBin, fifo).Run(); err == nil {
+			go func() {
+				f, err := os.OpenFile(fifo, os.O_WRONLY, 0)
+				if err == nil {
+					_, _ = f.WriteString("a\nb\nc\nd\n")
+					_ = f.Close()
+				}
+			}()
+			_, errb, code := runTool(t, dirPipe, "", "-n", "r/2", fifo)
+			if code != 0 {
+				t.Fatalf("split -n r/2 fifo: code=%d stderr=%q", code, errb)
+			}
+			if readFile(t, dirPipe, "xaa") != "a\nc\n" || readFile(t, dirPipe, "xab") != "b\nd\n" {
+				t.Fatalf("fifo output wrong: %q / %q", readFile(t, dirPipe, "xaa"), readFile(t, dirPipe, "xab"))
+			}
+		}
+	}
+
+	// -x writes x00, x01 (2-char default width), matching GNU split.
+	dirHex := t.TempDir()
+	_, errb, code = runTool(t, dirHex, "a\nb\n", "-x", "-l", "1")
+	if code != 0 {
+		t.Fatalf("split -x -l 1: code=%d stderr=%q", code, errb)
+	}
+	if got := listFiles(t, dirHex); !equal(got, []string{"x00", "x01"}) {
+		t.Fatalf("-x files = %v, want [x00 x01]", got)
+	}
+
+	// -n 700 widens every suffix to 3 letters upfront (xaaa .. xbaz), matching GNU split.
+	dirWide := t.TempDir()
+	data := strings.Repeat("a", 700)
+	_, errb, code = runTool(t, dirWide, data, "-n", "700")
+	if code != 0 {
+		t.Fatalf("split -n 700: code=%d stderr=%q", code, errb)
+	}
+	files := listFiles(t, dirWide)
+	if len(files) != 700 || files[0] != "xaaa" || files[699] != "xbax" {
+		t.Fatalf("-n 700 files: len=%d first=%q last=%q, want 700 xaaa..xbax", len(files), files[0], files[len(files)-1])
 	}
 }
 
