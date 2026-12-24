@@ -461,6 +461,68 @@ func TestSplitNewFlags(t *testing.T) {
 	}
 }
 
+func TestSplitRoundRobin(t *testing.T) {
+	// 7 lines distributed round-robin across 3 files.
+	dir := t.TempDir()
+	_, errb, code := runTool(t, dir, "1\n2\n3\n4\n5\n6\n7\n", "-n", "r/3")
+	if code != 0 {
+		t.Fatalf("split -n r/3: code=%d stderr=%q", code, errb)
+	}
+	if got := listFiles(t, dir); !equal(got, []string{"xaa", "xab", "xac"}) {
+		t.Fatalf("files: %v", got)
+	}
+	for name, want := range map[string]string{
+		"xaa": "1\n4\n7\n",
+		"xab": "2\n5\n",
+		"xac": "3\n6\n",
+	} {
+		if got := readFile(t, dir, name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+
+	// Fewer lines than N without -e: empty third file created.
+	dir2 := t.TempDir()
+	_, errb, code = runTool(t, dir2, "a\nb\n", "-n", "r/3")
+	if code != 0 {
+		t.Fatalf("split -n r/3 short: code=%d stderr=%q", code, errb)
+	}
+	if got := listFiles(t, dir2); !equal(got, []string{"xaa", "xab", "xac"}) {
+		t.Fatalf("short files without -e: %v", got)
+	}
+	if got := readFile(t, dir2, "xac"); got != "" {
+		t.Fatalf("xac = %q, want empty", got)
+	}
+
+	// Fewer lines than N with -e: empty third file elided.
+	dir3 := t.TempDir()
+	_, errb, code = runTool(t, dir3, "a\nb\n", "-e", "-n", "r/3")
+	if code != 0 {
+		t.Fatalf("split -e -n r/3 short: code=%d stderr=%q", code, errb)
+	}
+	if got := listFiles(t, dir3); !equal(got, []string{"xaa", "xab"}) {
+		t.Fatalf("short files with -e: %v", got)
+	}
+
+	// Custom separator -t :
+	dir4 := t.TempDir()
+	_, errb, code = runTool(t, dir4, "a:b:c:d:", "-t", ":", "-n", "r/2")
+	if code != 0 {
+		t.Fatalf("split -t : -n r/2: code=%d stderr=%q", code, errb)
+	}
+	if got := readFile(t, dir4, "xaa"); got != "a:c:" {
+		t.Errorf("xaa = %q, want %q", got, "a:c:")
+	}
+	if got := readFile(t, dir4, "xab"); got != "b:d:" {
+		t.Errorf("xab = %q, want %q", got, "b:d:")
+	}
+
+	// Invalid r/0 rejected with usage error.
+	if _, _, code := runTool(t, "", "a\n", "-n", "r/0"); code != 2 {
+		t.Fatalf("split -n r/0: code=%d, want 2", code)
+	}
+}
+
 func equal(a, b []string) bool {
 	if len(a) != len(b) {
 		return false

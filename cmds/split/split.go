@@ -42,7 +42,7 @@ func run(rc *tool.RunContext, args []string) int {
 	numeric := fs.StringP("numeric-suffixes", "d", "", "use numeric suffixes starting at 0, not alphabetic")
 	fs.Lookup("numeric-suffixes").NoOptDefVal = "0"
 	linesV := fs.StringP("lines", "l", "", "put NUMBER lines/records per output file")
-	chunksV := fs.StringP("number", "n", "", "generate CHUNKS output files; supported forms: N, l/N")
+	chunksV := fs.StringP("number", "n", "", "generate CHUNKS output files; supported forms: N, l/N, r/N")
 	separator := fs.StringP("separator", "t", "", "use SEP as record separator instead of newline")
 	additionalSuffix := fs.StringP("additional-suffix", "", "", "additional suffix to append to output file names")
 	verbose := fs.BoolP("verbose", "", false, "print a diagnostic just before each output file is opened")
@@ -173,13 +173,13 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 		err = splitLineBytes(in, out, size, *separator)
 	case fs.Changed("number"):
-		var byLines bool
+		var mode chunkMode
 		var n int64
-		byLines, n, code = parseChunks(rc, *chunksV)
+		mode, n, code = parseChunks(rc, *chunksV)
 		if code >= 0 {
 			return code
 		}
-		err = splitChunks(in, out, n, byLines, *elideEmpty, []byte(*separator))
+		err = splitChunks(in, out, n, mode, *elideEmpty, []byte(*separator))
 	default:
 		lines := int64(1000)
 		if fs.Changed("lines") {
@@ -249,22 +249,37 @@ func rewriteObsoleteNum(args []string) []string {
 	return append([]string{"--lines=" + a[1:]}, args[1:]...)
 }
 
-func parseChunks(rc *tool.RunContext, s string) (byLines bool, n int64, code int) {
+type chunkMode int
+
+const (
+	chunkBytes chunkMode = iota
+	chunkLines
+	chunkRoundRobin
+)
+
+func parseChunks(rc *tool.RunContext, s string) (mode chunkMode, n int64, code int) {
 	spec := s
 	if i := strings.IndexByte(spec, '/'); i >= 0 {
 		kind := spec[:i]
 		rest := spec[i+1:]
-		if kind != "l" || strings.ContainsRune(rest, '/') {
-			return false, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N and l/N chunk forms are supported)", s))
+		if strings.ContainsRune(rest, '/') {
+			return 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, l/N and r/N chunk forms are supported)", s))
 		}
-		byLines = true
+		switch kind {
+		case "l":
+			mode = chunkLines
+		case "r":
+			mode = chunkRoundRobin
+		default:
+			return 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, l/N and r/N chunk forms are supported)", s))
+		}
 		spec = rest
 	}
 	v, err := strconv.ParseInt(spec, 10, 64)
 	if err != nil || v < 1 {
-		return false, 0, tool.UsageError(rc, cmd, "invalid number of chunks: %q", s)
+		return 0, 0, tool.UsageError(rc, cmd, "invalid number of chunks: %q", s)
 	}
-	return byLines, v, -1
+	return mode, v, -1
 }
 
 type suffixer struct {
@@ -537,13 +552,13 @@ func splitLineBytes(in io.Reader, out *outFiles, perFile int64, sepStr string) e
 
 var readChunkInput = io.ReadAll
 
-func splitChunks(in io.Reader, out *outFiles, n int64, byLines, elideEmpty bool, separator []byte) error {
+func splitChunks(in io.Reader, out *outFiles, n int64, mode chunkMode, elideEmpty bool, separator []byte) error {
 	data, err := readChunkInput(in)
 	if err != nil {
 		return err
 	}
 	size := int64(len(data))
-	if !byLines {
+	if mode == chunkBytes {
 		chunk := size / n
 		for i := int64(0); i < n; i++ {
 			start := i * chunk
@@ -566,6 +581,38 @@ func splitChunks(in io.Reader, out *outFiles, n int64, byLines, elideEmpty bool,
 	}
 	if len(separator) == 0 {
 		separator = []byte{'\n'}
+	}
+	if mode == chunkRoundRobin {
+		buckets := make([][]byte, n)
+		var pos, idx int64
+		for pos < size {
+			nl := int64(-1)
+			if i := bytes.Index(data[pos:], separator); i >= 0 {
+				nl = pos + int64(i) + int64(len(separator))
+			}
+			end := size
+			if nl >= 0 {
+				end = nl
+			}
+			b := idx % n
+			buckets[b] = append(buckets[b], data[pos:end]...)
+			pos = end
+			idx++
+		}
+		for i := int64(0); i < n; i++ {
+			if elideEmpty && len(buckets[i]) == 0 {
+				continue
+			}
+			if err := out.nextFile(); err != nil {
+				return err
+			}
+			if len(buckets[i]) > 0 {
+				if err := out.write(buckets[i]); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	}
 	chunk := size / n
 	if chunk == 0 {
