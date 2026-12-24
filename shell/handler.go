@@ -14,6 +14,7 @@ package shell
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -57,7 +58,7 @@ func HandlerFunc(intercept func(name string) bool) func(interp.ExecHandlerFunc) 
 			rc := &tool.RunContext{
 				Ctx:             ctx,
 				Dir:             hc.Dir,
-				Env:             envSlice(hc.Env),
+				Env:             envSlice(hc.Env, name),
 				FS:              tool.NewLocalFS(),
 				Umask:           umask,
 				UmaskSet:        true,
@@ -121,32 +122,31 @@ var internalEnv = map[string]bool{
 // envSlice flattens the interpreter environment into the os.Environ() shape
 // tool.RunContext expects ("KEY=VALUE"): what a program started in the tool's
 // place would get, as execEnv in the interpreter builds it. Only exported
-// variables are included. Each reports outer scopes first, so a later entry
-// that is unset or no longer exported takes the earlier one out; a local
-// variable only hides it from the shell.
-func envSlice(env expand.Environ) []string {
+// variables are included, one entry for each name and sorted by name, then `_`
+// with the command. Each reports outer scopes first, so a later entry that is
+// unset or no longer exported takes the earlier one out; a local variable only
+// hides it from the shell.
+func envSlice(env expand.Environ, command string) []string {
 	if env == nil {
 		return nil
 	}
-	out := make([]string, 0, 64)
-	index := map[string]int{}
+	values := map[string]string{}
 	env.Each(func(name string, vr expand.Variable) bool {
-		if internalEnv[name] {
+		if internalEnv[name] || name == "_" {
 			return true
 		}
-		exported := vr.IsSet() && vr.Exported &&
-			(vr.Kind == expand.String || vr.Kind == expand.NameRef || vr.Kind == expand.Object)
-		at, seen := index[name]
 		switch {
-		case exported && seen:
-			out[at] = name + "=" + vr.String()
-		case exported:
-			index[name] = len(out)
-			out = append(out, name+"="+vr.String())
-		case seen && !vr.Local:
-			out[at] = ""
+		case vr.IsSet() && vr.Exported &&
+			(vr.Kind == expand.String || vr.Kind == expand.NameRef || vr.Kind == expand.Object):
+			values[name] = vr.String()
+		case !vr.Local:
+			delete(values, name)
 		}
 		return true
 	})
-	return slices.DeleteFunc(out, func(kv string) bool { return kv == "" })
+	out := make([]string, 0, len(values)+1)
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		out = append(out, name+"="+values[name])
+	}
+	return append(out, "_="+command)
 }

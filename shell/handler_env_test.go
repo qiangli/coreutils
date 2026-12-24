@@ -110,3 +110,24 @@ func TestToolsPassOnlyExportedVariables(t *testing.T) {
 		}
 	}
 }
+
+// A tool run twice in one shell gets the same environment list, in the order
+// of the names and with `_` last, as a program does.
+func TestToolEnvironmentOrder(t *testing.T) {
+	want := "A1=1\nM=1\nN1=1\nN2=2\nN3=3\nN4=4\nN5=5\nZ9=2\na.b=1\n_=env"
+	for _, inherited := range []string{"X=", "_=/inherited"} {
+		out := runEnvScript(t, "unset X; export N5=5 N1=1 N3=3 N2=2 N4=4 Z9=2\n"+
+			strings.Repeat("env; echo =END\n", 20), "A1=1", "M=1", "Z9=1", "a.b=1", inherited)
+		for i, run := range strings.Split(strings.TrimSuffix(out, "\n=END"), "\n=END\n") {
+			var got []string
+			for _, line := range strings.Split(run, "\n") {
+				if name, _, _ := strings.Cut(line, "="); strings.Contains("|A1|M|N1|N2|N3|N4|N5|Z9|a.b|X|_|", "|"+name+"|") {
+					got = append(got, line)
+				}
+			}
+			if s := strings.Join(got, "\n"); s != want {
+				t.Fatalf("inherited %q, run %d got\n%s\nwant\n%s", inherited, i+1, s, want)
+			}
+		}
+	}
+}
