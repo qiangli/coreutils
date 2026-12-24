@@ -15,8 +15,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -117,7 +115,7 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 
-	path := lookCommand(rc, command[0])
+	path := rc.ResolveCommand(command[0])
 	if path == "" {
 		fmt.Fprintf(rc.Err, "timeout: failed to run command %q: No such file or directory\n", command[0])
 		return 127
@@ -241,44 +239,4 @@ func parseDuration(s string) (time.Duration, error) {
 		return 0, err
 	}
 	return time.Duration(v * float64(mult)), nil
-}
-
-// lookCommand resolves a program name against the invocation's PATH (rc.Env); a
-// name with a path separator is resolved against the working directory.
-func lookCommand(rc *tool.RunContext, name string) string {
-	if strings.ContainsAny(name, `/\`) {
-		p := rc.ResolveExecutable(name)
-		if isExecFile(p) {
-			return p
-		}
-		return ""
-	}
-	for _, dir := range filepath.SplitList(rc.Getenv("PATH")) {
-		if dir == "" {
-			continue
-		}
-		cand := filepath.Join(dir, name)
-		if isExecFile(cand) {
-			return cand
-		}
-		if runtime.GOOS == "windows" {
-			for _, ext := range []string{".exe", ".bat", ".cmd", ".com"} {
-				if isExecFile(cand + ext) {
-					return cand + ext
-				}
-			}
-		}
-	}
-	return ""
-}
-
-func isExecFile(path string) bool {
-	fi, err := os.Stat(path)
-	if err != nil || fi.IsDir() {
-		return false
-	}
-	if runtime.GOOS == "windows" {
-		return true
-	}
-	return fi.Mode()&0o111 != 0
 }

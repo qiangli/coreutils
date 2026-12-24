@@ -16,6 +16,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/qiangli/bash/expand"
 	"github.com/qiangli/bash/interp"
@@ -107,19 +108,45 @@ func processCwdMatches(dir string) bool {
 	return err == nil && os.SameFile(dirInfo, cwdInfo)
 }
 
-// envSlice flattens the interpreter environment into the os.Environ()
-// shape tool.RunContext expects ("KEY=VALUE"). Only set variables are
-// included, matching how a spawned process would observe the environment.
+// internalEnv names the shell's private channels to a bashy it starts itself.
+// The interpreter keeps them from every program, so a tool must not see them.
+var internalEnv = map[string]bool{
+	interp.BashyInheritedFdsEnv:     true,
+	interp.BashyInheritedHandlesEnv: true,
+	interp.BashyHardIgnoreEnv:       true,
+	"BASHY_PARENT_PID":              true,
+	"BASHY_CASED_ENV":               true,
+}
+
+// envSlice flattens the interpreter environment into the os.Environ() shape
+// tool.RunContext expects ("KEY=VALUE"): what a program started in the tool's
+// place would get, as execEnv in the interpreter builds it. Only exported
+// variables are included. Each reports outer scopes first, so a later entry
+// that is unset or no longer exported takes the earlier one out; a local
+// variable only hides it from the shell.
 func envSlice(env expand.Environ) []string {
 	if env == nil {
 		return nil
 	}
-	var out []string
+	out := make([]string, 0, 64)
+	index := map[string]int{}
 	env.Each(func(name string, vr expand.Variable) bool {
-		if vr.IsSet() {
+		if internalEnv[name] {
+			return true
+		}
+		exported := vr.IsSet() && vr.Exported &&
+			(vr.Kind == expand.String || vr.Kind == expand.NameRef || vr.Kind == expand.Object)
+		at, seen := index[name]
+		switch {
+		case exported && seen:
+			out[at] = name + "=" + vr.String()
+		case exported:
+			index[name] = len(out)
 			out = append(out, name+"="+vr.String())
+		case seen && !vr.Local:
+			out[at] = ""
 		}
 		return true
 	})
-	return out
+	return slices.DeleteFunc(out, func(kv string) bool { return kv == "" })
 }
