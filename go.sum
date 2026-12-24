@@ -66,6 +66,8 @@ github.com/qiangli/bash v0.0.0-20261224055335-b4ef522fb7ab h1:u5cFjFwq0OPGKPTYJ1
 github.com/qiangli/bash v0.0.0-20261224055335-b4ef522fb7ab/go.mod h1:wUD3xASzFyV1W23eTu18dZgQv+P8neWbii4zmCvI0hI=
 github.com/qiangli/bash v0.0.0-20261224114622-e47019440c7e h1:TPNAdFmyPPc3sJOC2D1Ml4eijWNMf6lSvQ2vPrX2CRM=
 github.com/qiangli/bash v0.0.0-20261224114622-e47019440c7e/go.mod h1:wUD3xASzFyV1W23eTu18dZgQv+P8neWbii4zmCvI0hI=
+github.com/qiangli/bash v0.0.0-20261224164315-47b70e77ebb3 h1:ZGkeNBE3c5305Mc4dWZtIPFF+SIP9wSwSSnokSlUhLk=
+github.com/qiangli/bash v0.0.0-20261224164315-47b70e77ebb3/go.mod h1:wUD3xASzFyV1W23eTu18dZgQv+P8neWbii4zmCvI0hI=
 github.com/robfig/cron/v3 v3.0.1 h1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=
 github.com/robfig/cron/v3 v3.0.1/go.mod h1:eQICP3HwyT7UooqI/z+Ov+PtYAWygg1TEWWzGIFLtro=
 github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=
