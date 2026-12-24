@@ -610,6 +610,23 @@ func TestSplitGNUGapsA7D3C91E(t *testing.T) {
 	if len(files) != 700 || files[0] != "xaaa" || files[699] != "xbax" {
 		t.Fatalf("-n 700 files: len=%d first=%q last=%q, want 700 xaaa..xbax", len(files), files[0], files[len(files)-1])
 	}
+
+	// -e -n l/9 on 7 lines skips empty middle chunks without consuming suffixes (xaa..xag).
+	dirElide := t.TempDir()
+	_, errb, code = runTool(t, dirElide, "1\n2\n3\n4\n5\n6\n7\n", "-e", "-n", "l/9")
+	if code != 0 {
+		t.Fatalf("split -e -n l/9: code=%d stderr=%q", code, errb)
+	}
+	wantElide := []string{"xaa", "xab", "xac", "xad", "xae", "xaf", "xag"}
+	if got := listFiles(t, dirElide); !equal(got, wantElide) {
+		t.Fatalf("-e -n l/9 files = %v, want %v", got, wantElide)
+	}
+	for i, name := range wantElide {
+		want := fmt.Sprintf("%d\n", i+1)
+		if got := readFile(t, dirElide, name); got != want {
+			t.Errorf("-e -n l/9 %s = %q, want %q", name, got, want)
+		}
+	}
 }
 
 func equal(a, b []string) bool {

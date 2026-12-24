@@ -691,21 +691,24 @@ func splitChunks(in io.Reader, out *outFiles, stdout io.Writer, k, n int64, mode
 		}
 		return nil
 	}
-	if k == 0 {
+	cur := int64(0)
+	lastOpened := int64(-1)
+	if k == 0 && !elideEmpty {
 		if err := out.nextFile(); err != nil {
 			return err
 		}
+		lastOpened = 0
 	}
-	cur := int64(0)
 	var pos int64
 	for pos < size {
 		// Advance to the chunk containing this line's starting byte (GNU split).
 		for cur < n-1 && pos >= chunkEnd(cur) {
 			cur++
-			if k == 0 {
+			if k == 0 && !elideEmpty {
 				if err := out.nextFile(); err != nil {
 					return err
 				}
+				lastOpened = cur
 			}
 		}
 		nl := int64(-1)
@@ -722,8 +725,16 @@ func splitChunks(in io.Reader, out *outFiles, stdout io.Writer, k, n int64, mode
 					return err
 				}
 			}
-		} else if err := out.write(data[pos:end]); err != nil {
-			return err
+		} else {
+			if elideEmpty && cur != lastOpened {
+				if err := out.nextFile(); err != nil {
+					return err
+				}
+				lastOpened = cur
+			}
+			if err := out.write(data[pos:end]); err != nil {
+				return err
+			}
 		}
 		pos = end
 	}
