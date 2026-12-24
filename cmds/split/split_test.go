@@ -195,8 +195,8 @@ func TestSplitChunks(t *testing.T) {
 	if got := listFiles(t, dir); !equal(got, []string{"xaa", "xab", "xac"}) {
 		t.Fatalf("files: %v", got)
 	}
-	if readFile(t, dir, "xaa") != "abc" || readFile(t, dir, "xab") != "def" || readFile(t, dir, "xac") != "ghij" {
-		t.Error("wrong chunk contents")
+	if readFile(t, dir, "xaa") != "abcd" || readFile(t, dir, "xab") != "efg" || readFile(t, dir, "xac") != "hij" {
+		t.Errorf("wrong chunk contents: %q %q %q", readFile(t, dir, "xaa"), readFile(t, dir, "xab"), readFile(t, dir, "xac"))
 	}
 
 	// l/N keeps lines intact.
@@ -254,9 +254,9 @@ func TestSplitChunks(t *testing.T) {
 	}
 
 	// Unsupported chunk forms fail loudly.
-	_, errb, code := runTool(t, "", "x", "-n", "2/4")
+	_, errb, code := runTool(t, "", "x", "-n", "z/4")
 	if code != 2 || !strings.Contains(errb, "not supported") {
-		t.Errorf("-n K/N: err=%q code=%d", errb, code)
+		t.Errorf("-n z/4: err=%q code=%d", errb, code)
 	}
 }
 
@@ -520,6 +520,38 @@ func TestSplitRoundRobin(t *testing.T) {
 	// Invalid r/0 rejected with usage error.
 	if _, _, code := runTool(t, "", "a\n", "-n", "r/0"); code != 2 {
 		t.Fatalf("split -n r/0: code=%d, want 2", code)
+	}
+
+	// K/N, l/K/N, r/K/N write the K-th chunk to stdout (no files created),
+	// matching GNU split.
+	const sample = "1\n2\n3\n4\n5\n6\n7\n"
+	for _, tc := range []struct {
+		spec string
+		want string
+	}{
+		{"1/3", "1\n2\n3"},
+		{"2/3", "\n4\n5\n"},
+		{"3/3", "6\n7\n"},
+		{"l/1/3", "1\n2\n3\n"},
+		{"l/2/3", "4\n5\n"},
+		{"l/3/3", "6\n7\n"},
+		{"r/1/3", "1\n4\n7\n"},
+		{"r/2/3", "2\n5\n"},
+		{"r/3/3", "3\n6\n"},
+	} {
+		outDir := t.TempDir()
+		stdout, stderr, code := runTool(t, outDir, sample, "-n", tc.spec)
+		if code != 0 || stdout != tc.want {
+			t.Errorf("split -n %s: got (code=%d stdout=%q stderr=%q), want %q", tc.spec, code, stdout, stderr, tc.want)
+		}
+		if files := listFiles(t, outDir); len(files) != 0 {
+			t.Errorf("split -n %s created files %v, want none", tc.spec, files)
+		}
+	}
+	for _, bad := range []string{"0/3", "4/3", "l/0/3", "r/4/3"} {
+		if _, _, code := runTool(t, "", sample, "-n", bad); code != 2 {
+			t.Errorf("split -n %s: code=%d, want 2", bad, code)
+		}
 	}
 }
 

@@ -42,7 +42,7 @@ func run(rc *tool.RunContext, args []string) int {
 	numeric := fs.StringP("numeric-suffixes", "d", "", "use numeric suffixes starting at 0, not alphabetic")
 	fs.Lookup("numeric-suffixes").NoOptDefVal = "0"
 	linesV := fs.StringP("lines", "l", "", "put NUMBER lines/records per output file")
-	chunksV := fs.StringP("number", "n", "", "generate CHUNKS output files; supported forms: N, l/N, r/N")
+	chunksV := fs.StringP("number", "n", "", "generate CHUNKS output files; supported forms: N, K/N, l/N, l/K/N, r/N, r/K/N")
 	separator := fs.StringP("separator", "t", "", "use SEP as record separator instead of newline")
 	additionalSuffix := fs.StringP("additional-suffix", "", "", "additional suffix to append to output file names")
 	verbose := fs.BoolP("verbose", "", false, "print a diagnostic just before each output file is opened")
@@ -174,12 +174,12 @@ func run(rc *tool.RunContext, args []string) int {
 		err = splitLineBytes(in, out, size, *separator)
 	case fs.Changed("number"):
 		var mode chunkMode
-		var n int64
-		mode, n, code = parseChunks(rc, *chunksV)
+		var k, n int64
+		mode, k, n, code = parseChunks(rc, *chunksV)
 		if code >= 0 {
 			return code
 		}
-		err = splitChunks(in, out, n, mode, *elideEmpty, []byte(*separator))
+		err = splitChunks(in, out, rc.Out, k, n, mode, *elideEmpty, []byte(*separator))
 	default:
 		lines := int64(1000)
 		if fs.Changed("lines") {
@@ -257,29 +257,56 @@ const (
 	chunkRoundRobin
 )
 
-func parseChunks(rc *tool.RunContext, s string) (mode chunkMode, n int64, code int) {
-	spec := s
-	if i := strings.IndexByte(spec, '/'); i >= 0 {
-		kind := spec[:i]
-		rest := spec[i+1:]
-		if strings.ContainsRune(rest, '/') {
-			return 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, l/N and r/N chunk forms are supported)", s))
+func parseChunks(rc *tool.RunContext, s string) (mode chunkMode, k, n int64, code int) {
+	parts := strings.Split(s, "/")
+	switch len(parts) {
+	case 1:
+		v, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil || v < 1 {
+			return 0, 0, 0, tool.UsageError(rc, cmd, "invalid number of chunks: %q", s)
 		}
-		switch kind {
+		return chunkBytes, 0, v, -1
+	case 2:
+		switch parts[0] {
 		case "l":
 			mode = chunkLines
 		case "r":
 			mode = chunkRoundRobin
 		default:
-			return 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, l/N and r/N chunk forms are supported)", s))
+			// K/N byte chunk to stdout; non-numeric prefixes are unsupported kinds.
+			kv, kerr := strconv.ParseInt(parts[0], 10, 64)
+			if kerr != nil {
+				return 0, 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, K/N, l/N, l/K/N, r/N and r/K/N chunk forms are supported)", s))
+			}
+			nv, nerr := strconv.ParseInt(parts[1], 10, 64)
+			if nerr != nil || kv < 1 || nv < 1 || kv > nv {
+				return 0, 0, 0, tool.UsageError(rc, cmd, "invalid chunk number: %q", s)
+			}
+			return chunkBytes, kv, nv, -1
 		}
-		spec = rest
+		nv, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || nv < 1 {
+			return 0, 0, 0, tool.UsageError(rc, cmd, "invalid number of chunks: %q", s)
+		}
+		return mode, 0, nv, -1
+	case 3:
+		switch parts[0] {
+		case "l":
+			mode = chunkLines
+		case "r":
+			mode = chunkRoundRobin
+		default:
+			return 0, 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, K/N, l/N, l/K/N, r/N and r/K/N chunk forms are supported)", s))
+		}
+		kv, kerr := strconv.ParseInt(parts[1], 10, 64)
+		nv, nerr := strconv.ParseInt(parts[2], 10, 64)
+		if kerr != nil || nerr != nil || kv < 1 || nv < 1 || kv > nv {
+			return 0, 0, 0, tool.UsageError(rc, cmd, "invalid chunk number: %q", s)
+		}
+		return mode, kv, nv, -1
+	default:
+		return 0, 0, 0, tool.NotSupported(rc, cmd, fmt.Sprintf("-n %s (only the N, K/N, l/N, l/K/N, r/N and r/K/N chunk forms are supported)", s))
 	}
-	v, err := strconv.ParseInt(spec, 10, 64)
-	if err != nil || v < 1 {
-		return 0, 0, tool.UsageError(rc, cmd, "invalid number of chunks: %q", s)
-	}
-	return mode, v, -1
 }
 
 type suffixer struct {
@@ -552,21 +579,31 @@ func splitLineBytes(in io.Reader, out *outFiles, perFile int64, sepStr string) e
 
 var readChunkInput = io.ReadAll
 
-func splitChunks(in io.Reader, out *outFiles, n int64, mode chunkMode, elideEmpty bool, separator []byte) error {
+func splitChunks(in io.Reader, out *outFiles, stdout io.Writer, k, n int64, mode chunkMode, elideEmpty bool, separator []byte) error {
 	data, err := readChunkInput(in)
 	if err != nil {
 		return err
 	}
 	size := int64(len(data))
 	if mode == chunkBytes {
-		chunk := size / n
+		base := size / n
+		rem := size % n
+		var start int64
 		for i := int64(0); i < n; i++ {
-			start := i * chunk
-			end := start + chunk
-			if i == n-1 {
-				end = size
+			sz := base
+			if i < rem {
+				sz++
 			}
+			end := start + sz
 			b := data[start:end]
+			start = end
+			if k > 0 {
+				if i+1 == k && len(b) > 0 {
+					_, err := stdout.Write(b)
+					return err
+				}
+				continue
+			}
 			if elideEmpty && len(b) == 0 {
 				continue
 			}
@@ -599,6 +636,13 @@ func splitChunks(in io.Reader, out *outFiles, n int64, mode chunkMode, elideEmpt
 			pos = end
 			idx++
 		}
+		if k > 0 {
+			if len(buckets[k-1]) > 0 {
+				_, err := stdout.Write(buckets[k-1])
+				return err
+			}
+			return nil
+		}
 		for i := int64(0); i < n; i++ {
 			if elideEmpty && len(buckets[i]) == 0 {
 				continue
@@ -614,12 +658,16 @@ func splitChunks(in io.Reader, out *outFiles, n int64, mode chunkMode, elideEmpt
 		}
 		return nil
 	}
-	chunk := size / n
-	if chunk == 0 {
-		chunk = 1
+	base := size / n
+	rem := size % n
+	chunkEnd := func(i int64) int64 {
+		if i < rem {
+			return (i + 1) * (base + 1)
+		}
+		return rem*(base+1) + (i-rem+1)*base
 	}
 	if size == 0 {
-		if elideEmpty {
+		if k > 0 || elideEmpty {
 			return nil
 		}
 		for i := int64(0); i < n; i++ {
@@ -629,12 +677,23 @@ func splitChunks(in io.Reader, out *outFiles, n int64, mode chunkMode, elideEmpt
 		}
 		return nil
 	}
-	if err := out.nextFile(); err != nil {
-		return err
+	if k == 0 {
+		if err := out.nextFile(); err != nil {
+			return err
+		}
 	}
 	cur := int64(0)
 	var pos int64
 	for pos < size {
+		// Advance to the chunk containing this line's starting byte (GNU split).
+		for cur < n-1 && pos >= chunkEnd(cur) {
+			cur++
+			if k == 0 {
+				if err := out.nextFile(); err != nil {
+					return err
+				}
+			}
+		}
 		nl := int64(-1)
 		if i := bytes.Index(data[pos:], separator); i >= 0 {
 			nl = pos + int64(i) + int64(len(separator))
@@ -643,18 +702,18 @@ func splitChunks(in io.Reader, out *outFiles, n int64, mode chunkMode, elideEmpt
 		if nl >= 0 {
 			end = nl
 		}
-		if err := out.write(data[pos:end]); err != nil {
+		if k > 0 {
+			if cur+1 == k {
+				if _, err := stdout.Write(data[pos:end]); err != nil {
+					return err
+				}
+			}
+		} else if err := out.write(data[pos:end]); err != nil {
 			return err
 		}
 		pos = end
-		for cur < n-1 && pos < size && pos >= (cur+1)*chunk {
-			cur++
-			if err := out.nextFile(); err != nil {
-				return err
-			}
-		}
 	}
-	if !elideEmpty {
+	if k == 0 && !elideEmpty {
 		for cur < n-1 {
 			cur++
 			if err := out.nextFile(); err != nil {
