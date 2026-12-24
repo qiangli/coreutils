@@ -476,12 +476,13 @@ func TestWhoDeadWithTIncludesExit(t *testing.T) {
 
 func TestWhoTExactNoOptionalComment(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "utmp"), []byte("alice pts/7 1700000000 remote.example USER_PROCESS pid=333\n"), 0o644); err != nil {
+	// Use a nonexistent tty so a real /dev/pts/N on the host cannot turn "?" into "+" or "-".
+	if err := os.WriteFile(filepath.Join(dir, "utmp"), []byte("alice pts/missing 1700000000 remote.example USER_PROCESS pid=333\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
 	rc := &tool.RunContext{Ctx: context.Background(), Dir: dir, Env: []string{"TZ=UTC", "LC_ALL=C"}, Stdio: tool.Stdio{Out: &out, Err: &errb}}
-	if code := run(rc, []string{"-T", "utmp"}); code != 0 || out.String() != "alice ? pts/7 Nov 14 22:13\n" {
+	if code := run(rc, []string{"-T", "utmp"}); code != 0 || out.String() != "alice ? pts/missing Nov 14 22:13\n" {
 		t.Fatalf("-T exact fields: code=%d out=%q err=%q", code, out.String(), errb.String())
 	}
 }
