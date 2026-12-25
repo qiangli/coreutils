@@ -351,7 +351,7 @@ func (m *mover) move(src, dst string) {
 				}
 			}
 		}
-		if m.backup && !m.backupDest(dst) {
+		if m.backup && !m.backupDest(src, dst) {
 			return
 		}
 	}
@@ -412,7 +412,7 @@ func inputReader(r io.Reader) *bufio.Reader {
 	return bufio.NewReader(r)
 }
 
-func (m *mover) backupDest(dst string) bool {
+func (m *mover) backupDest(src, dst string) bool {
 	dp := m.rc.Path(dst)
 	mode := m.backupMode
 	if mode == "none" || mode == "off" || mode == "nil" {
@@ -437,6 +437,10 @@ func (m *mover) backupDest(dst string) bool {
 		}
 		bp = fmt.Sprintf("%s.~%d~", dp, n)
 	} else {
+		if destguard.BackupReplacesSource(m.rc.Path(src), bp) {
+			m.errf("backing up '%s' might destroy source; '%s' not moved", dst, src)
+			return false
+		}
 		if err := m.deps.remove(bp); err != nil && !os.IsNotExist(err) {
 			m.errf("cannot backup '%s': %s", dst, reason(err))
 			return false

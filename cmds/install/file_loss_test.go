@@ -99,3 +99,19 @@ func TestInstallStillReplaces(t *testing.T) {
 		{name: "same source twice", setup: "p/a=P d/", args: "p/a p/a d", want: "d/a=P p/a=P", diag: "", code: 0},
 	})
 }
+
+// TestInstallBackupNeverReplacesSource covers todo 23a851449334: the backup name is the source.
+func TestInstallBackupNeverReplacesSource(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "plain", setup: "a=A a~=B", args: "-b a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "suffix", setup: "a=A a.o=B", args: "-b -S .o a.o a", want: "a=A a.o=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "through a link", setup: "a=A a~=B l->a~", args: "-b l a", want: "a=A a~=B l->a~", diag: "backing up 'a' might destroy source", code: 1},
+	})
+}
+
+// TestInstallBackupStillReplaces guards backups that leave the source alone.
+func TestInstallBackupStillReplaces(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "other backup", setup: "a=A b=B a~=C", args: "-b b a", want: "a=B a~=A b=B", diag: "", code: 0},
+	})
+}

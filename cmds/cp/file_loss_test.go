@@ -119,3 +119,21 @@ func TestCpStillReplaces(t *testing.T) {
 		{name: "overlay", setup: "p/f=P q/f=Q d/", args: "-R p/. q/. d", want: "d/f=Q p/f=P q/f=Q", diag: "", code: 0},
 	})
 }
+
+// TestCpBackupNeverReplacesSource covers todo 23a851449334: the backup name is the source.
+func TestCpBackupNeverReplacesSource(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "plain", setup: "a=A a~=B", args: "-b a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "suffix", setup: "a=A a.o=B", args: "-b -S .o a.o a", want: "a=A a.o=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "through a link", setup: "a=A a~=B l->a~", args: "-b l a", want: "a=A a~=B l->a~", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "symlink source", setup: "a=A x=X a~->x", args: "-Pb a~ a", want: "a=A a~->x x=X", diag: "backing up 'a' might destroy source", code: 1},
+	})
+}
+
+// TestCpBackupStillReplaces guards backups that leave the source alone.
+func TestCpBackupStillReplaces(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "other backup", setup: "a=A b=B a~=C", args: "-b b a", want: "a=B a~=A b=B", diag: "", code: 0},
+		{name: "hard link to backup", setup: "a=A a~=B h=@a~", args: "-b h a", want: "a=B a~=A h=B", diag: "", code: 0},
+	})
+}
