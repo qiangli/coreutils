@@ -13,6 +13,13 @@ import (
 	"github.com/qiangli/coreutils/tool"
 )
 
+// Without this a test that reaches a prompt waits for the person at the
+// terminal the tests were started from.
+func TestMain(m *testing.M) {
+	readPromptLine = func() (string, error) { return "", errors.New("no terminal in tests") }
+	os.Exit(m.Run())
+}
+
 func runIn(t *testing.T, dir, stdin string, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	var out, errb bytes.Buffer
