@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qiangli/coreutils/internal/destguard"
 	"github.com/qiangli/coreutils/tool"
 )
 
@@ -130,6 +131,9 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 
+	// Hard links this invocation made; replacing one could drop the only
+	// name its content has left.
+	var made destguard.Created
 	exit := 0
 	for _, target := range targets {
 		dest := linkName
@@ -164,13 +168,26 @@ func run(rc *tool.RunContext, args []string) int {
 		if !rc.Effect(fmt.Sprintf("link from %q symbolic=%t (includes selected replacement and backup; confirmation not evaluated)", linkTarget, *symbolic), dest) {
 			continue
 		}
+		// check refuses a replacement that would lose a file. It runs after any
+		// prompt and before the destination is touched.
+		check := func() bool {
+			if backupMode == "" && destguard.SourceReaches(srcPath, destPath) {
+				fmt.Fprintf(rc.Err, "ln: '%s' and '%s' are the same file\n", target, dest)
+				return false
+			}
+			if _, justMade := made.Find(destPath); justMade && backupMode != "numbered" {
+				fmt.Fprintf(rc.Err, "ln: will not overwrite just-created '%s' with '%s'\n", dest, target)
+				return false
+			}
+			return true
+		}
 		if *force {
-			if !prepareExistingDestination(rc, dest, destPath, backupMode, *suffix, false) {
+			if !prepareExistingDestination(rc, dest, destPath, backupMode, *suffix, false, check) {
 				exit = 1
 				continue
 			}
 		} else if backupRequested || *interactive {
-			ok, skipped := prepareOptionalExistingDestination(rc, reader, dest, destPath, backupMode, *suffix, *interactive)
+			ok, skipped := prepareOptionalExistingDestination(rc, reader, dest, destPath, backupMode, *suffix, *interactive, check)
 			if skipped {
 				continue
 			}
@@ -194,6 +211,9 @@ func run(rc *tool.RunContext, args []string) int {
 			exit = 1
 			continue
 		}
+		if !*symbolic {
+			made.Add(destPath, nil)
+		}
 		if *verbose {
 			arrow := "=>" // GNU prints => for hard links, -> for symlinks
 			if *symbolic {
@@ -205,7 +225,7 @@ func run(rc *tool.RunContext, args []string) int {
 	return exit
 }
 
-func prepareOptionalExistingDestination(rc *tool.RunContext, reader *bufio.Reader, dest, destPath, backupMode, suffix string, interactive bool) (ok, skipped bool) {
+func prepareOptionalExistingDestination(rc *tool.RunContext, reader *bufio.Reader, dest, destPath, backupMode, suffix string, interactive bool, check func() bool) (ok, skipped bool) {
 	if _, err := os.Lstat(destPath); err != nil {
 		if os.IsNotExist(err) {
 			return true, false
@@ -227,15 +247,19 @@ func prepareOptionalExistingDestination(rc *tool.RunContext, reader *bufio.Reade
 			return true, true
 		}
 	}
-	return prepareExistingDestination(rc, dest, destPath, backupMode, suffix, true), false
+	return prepareExistingDestination(rc, dest, destPath, backupMode, suffix, true, check), false
 }
 
-func prepareExistingDestination(rc *tool.RunContext, dest, destPath, backupMode, suffix string, mustExist bool) bool {
+// prepareExistingDestination makes way for the new link, unless check refuses.
+func prepareExistingDestination(rc *tool.RunContext, dest, destPath, backupMode, suffix string, mustExist bool, check func() bool) bool {
 	if _, err := os.Lstat(destPath); err != nil {
 		if os.IsNotExist(err) && !mustExist {
 			return true
 		}
 		fmt.Fprintf(rc.Err, "ln: cannot access '%s': %v\n", dest, reason(err))
+		return false
+	}
+	if !check() {
 		return false
 	}
 	if backupMode != "" {

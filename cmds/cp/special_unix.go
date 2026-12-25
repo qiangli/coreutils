@@ -38,6 +38,9 @@ func (c *copier) copySpecial(src, dst string, fi os.FileInfo) {
 		if c.update && !sourceNewer(c.path(src), dp) {
 			return
 		}
+		if c.refuseJustCreated(src, dst, fi) {
+			return
+		}
 		if c.interactive && !c.confirm(dst) {
 			return
 		}
@@ -92,6 +95,7 @@ func (c *copier) copySpecial(src, dst string, fi os.FileInfo) {
 		c.errf("cannot create special file '%s': %s", dst, reason(err))
 		return
 	}
+	c.recordCreated(dst, fi)
 	if c.rc.UmaskSet {
 		// The host umask may have removed additional bits, so establish the
 		// exact shell-owned result after successful creation.

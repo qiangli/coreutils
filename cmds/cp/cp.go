@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/qiangli/coreutils/internal/destguard"
 	"github.com/qiangli/coreutils/pkg/locale"
 	"github.com/qiangli/coreutils/tool"
 )
@@ -62,6 +63,7 @@ type copier struct {
 	haveRootDev  bool
 	dirStack     []os.FileInfo
 	umask        os.FileMode
+	made         destguard.Created // files made from command-line sources
 }
 
 func run(rc *tool.RunContext, args []string) int {
@@ -460,6 +462,31 @@ func resolveDereferenceMode(args []string, recursive bool) dereferenceMode {
 	return mode
 }
 
+// refuseJustCreated diagnoses a second command-line source that would replace,
+// or write through, a file this invocation made from another source. Files
+// inside merged directories are exempt: cp -R p/. q/. d overlays by design.
+func (c *copier) refuseJustCreated(src, dst string, fi os.FileInfo) bool {
+	if len(c.dirStack) > 0 {
+		return false
+	}
+	from, made := c.made.Find(c.path(dst))
+	if !made || os.SameFile(from, fi) {
+		return false
+	}
+	if di, err := os.Lstat(c.path(dst)); err == nil && di.Mode()&os.ModeSymlink != 0 && fi.Mode()&os.ModeSymlink == 0 && !c.removeDest {
+		c.errf("will not copy '%s' through just-created symlink '%s'", src, dst)
+	} else {
+		c.errf("will not overwrite just-created '%s' with '%s'", dst, src)
+	}
+	return true
+}
+
+func (c *copier) recordCreated(dst string, fi os.FileInfo) {
+	if len(c.dirStack) == 0 {
+		c.made.Add(c.path(dst), fi)
+	}
+}
+
 func (c *copier) copyFile(src, dst string, fi os.FileInfo) {
 	sp, dp := c.path(src), c.path(dst)
 	if _, err := os.Lstat(dp); err == nil {
@@ -483,6 +510,9 @@ func (c *copier) copyFile(src, dst string, fi os.FileInfo) {
 		// GNU -u is an extension, but it must not suppress the required
 		// same-file or type diagnostics above.
 		if c.update && !sourceNewer(sp, dp) {
+			return
+		}
+		if c.refuseJustCreated(src, dst, fi) {
 			return
 		}
 		if c.interactive && !c.confirm(dst) {
@@ -511,6 +541,7 @@ func (c *copier) copyFile(src, dst string, fi os.FileInfo) {
 			c.errf("cannot create hard link '%s' to '%s': %s", dst, src, reason(err))
 			return
 		}
+		c.recordCreated(dst, fi)
 		c.verbosef("'%s' -> '%s'", src, dst)
 		return
 	}
@@ -519,6 +550,7 @@ func (c *copier) copyFile(src, dst string, fi os.FileInfo) {
 			c.errf("cannot create symbolic link '%s' to '%s': %s", dst, src, reason(err))
 			return
 		}
+		c.recordCreated(dst, fi)
 		c.verbosef("'%s' -> '%s'", src, dst)
 		return
 	}
@@ -553,6 +585,7 @@ func (c *copier) copyFile(src, dst string, fi os.FileInfo) {
 		c.errf("cannot create regular file '%s': %s", dst, reason(err))
 		return
 	}
+	c.recordCreated(dst, fi)
 	if !c.attrsOnly {
 		rerr, werr := copyRegularData(out, in)
 		cerr := out.Close()
@@ -635,6 +668,15 @@ func (c *copier) copySymlink(src, dst string, fi os.FileInfo) {
 		if c.update && !sourceNewer(sp, dp) {
 			return
 		}
+		// The link leads to the destination: replacing the file would leave
+		// only a link to itself. A backup keeps the content.
+		if !c.backup && destguard.SourceReaches(sp, dp) {
+			c.errf("'%s' and '%s' are the same file", src, dst)
+			return
+		}
+		if c.refuseJustCreated(src, dst, fi) {
+			return
+		}
 		if c.interactive && !c.confirm(dst) {
 			return // declined -i: successful skip, status unaffected
 		}
@@ -653,6 +695,7 @@ func (c *copier) copySymlink(src, dst string, fi os.FileInfo) {
 		c.errf("cannot create symbolic link '%s': %s", dst, reason(err))
 		return
 	}
+	c.recordCreated(dst, fi)
 	if c.preserve.any() {
 		c.preserveSymlinkAttrs(dst, fi)
 	}

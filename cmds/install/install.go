@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qiangli/coreutils/internal/destguard"
 	"github.com/qiangli/coreutils/tool"
 )
 
@@ -37,6 +38,7 @@ type installer struct {
 	uid, gid int
 	failed   bool
 	backupFn func(src, dst string) error // backup handler
+	made     destguard.Created           // files this invocation has made
 }
 
 func run(rc *tool.RunContext, args []string) int {
@@ -352,6 +354,10 @@ func (in *installer) copyFile(src, dst string, parents, preserveTs, compare bool
 			in.errf("cannot overwrite directory '%s' with non-directory", dst)
 			return
 		}
+		if from, made := in.made.Find(in.rc.Path(dst)); made && !os.SameFile(from, fi) {
+			in.errf("will not overwrite just-created '%s' with '%s'", dst, src)
+			return
+		}
 		if in.backupFn != nil {
 			if err := in.backupFn(src, dst); err != nil {
 				in.errf("cannot backup '%s': %s", dst, reason(err))
@@ -379,6 +385,7 @@ func (in *installer) copyFile(src, dst string, parents, preserveTs, compare bool
 		in.errf("cannot create regular file '%s': %s", dst, reason(err))
 		return
 	}
+	in.made.Add(in.rc.Path(dst), fi)
 	_, werr := io.Copy(out, inp)
 	var ownershipErr error
 	if werr == nil && in.setsOwnership() {

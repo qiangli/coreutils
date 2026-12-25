@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/qiangli/coreutils/internal/destguard"
 	"github.com/qiangli/coreutils/pkg/locale"
 	"github.com/qiangli/coreutils/tool"
 	"golang.org/x/term"
@@ -51,6 +52,7 @@ type mover struct {
 	in          *bufio.Reader
 	rawIn       io.Reader
 	deps        moverDeps
+	made        destguard.Created // destinations this invocation has made
 }
 
 type overwriteMode byte
@@ -333,24 +335,53 @@ func (m *mover) move(src, dst string) {
 				return
 			}
 		}
+		// A source that is a link to the destination: replacing the file
+		// would leave only a link to itself. A backup keeps the content.
+		if !m.keepsBackup() && destguard.SourceReaches(sp, dp) {
+			m.errf("'%s' and '%s' are the same file", src, dst)
+			return
+		}
+		// The earlier source is gone, so this destination is its only copy.
+		// Directories need no check: rename replaces only an empty one.
+		if di, derr := os.Lstat(dp); derr == nil && !di.IsDir() && !m.keepsEveryBackup() {
+			if si, serr := os.Lstat(sp); serr == nil && !si.IsDir() {
+				if _, justMade := m.made.Find(dp); justMade {
+					m.errf("will not overwrite just-created '%s' with '%s'", dst, src)
+					return
+				}
+			}
+		}
 		if m.backup && !m.backupDest(dst) {
 			return
 		}
 	}
 	err := m.deps.rename(sp, dp)
 	if err == nil {
+		m.made.Add(dp, nil)
 		m.debugf("renamed '%s' -> '%s'", src, dst)
 		m.verbosef("renamed '%s' -> '%s'", src, dst)
 		return
 	}
 	if isCrossDevice(err) {
 		if m.copyMove(src, dst) {
+			m.made.Add(dp, nil)
 			m.debugf("copied across file systems and removed '%s'", src)
 			m.verbosef("renamed '%s' -> '%s'", src, dst)
 		}
 		return
 	}
 	m.errf("cannot move '%s' to '%s': %s", src, dst, reason(err))
+}
+
+// keepsBackup reports whether a replaced destination survives as a backup.
+func (m *mover) keepsBackup() bool {
+	return m.backup && m.backupMode != "none" && m.backupMode != "off"
+}
+
+// keepsEveryBackup reports whether each replaced file gets a name of its own;
+// a simple backup is itself replaced the next time.
+func (m *mover) keepsEveryBackup() bool {
+	return m.backup && (m.backupMode == "numbered" || m.backupMode == "t")
 }
 
 func (m *mover) confirm(dst string, unwritable bool) bool {
