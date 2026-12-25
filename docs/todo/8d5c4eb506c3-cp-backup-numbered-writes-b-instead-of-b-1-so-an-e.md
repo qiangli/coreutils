@@ -4,7 +4,7 @@ kind: bug
 title: cp --backup=numbered writes B~ instead of B.~1~, so an earlier backup is lost
 seq: 195
 status: todo
-priority: p0
+priority: p2
 labels:
     - coreutils
 created: 2026-12-25T00:36:27.469034Z
