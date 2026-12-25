@@ -53,7 +53,8 @@ func run(rc *tool.RunContext, args []string) int {
 	verbose := fs.BoolP("verbose", "v", false, "print the name of each created file or directory")
 	owner := fs.StringP("owner", "o", "", "set owner by name or numeric user ID")
 	group := fs.StringP("group", "g", "", "set group by name or numeric group ID")
-	backup := fs.BoolP("backup", "b", false, "make a backup of each existing destination file")
+	backup := fs.StringP("backup", "b", "", "make a backup of each existing destination file")
+	fs.Lookup("backup").NoOptDefVal = "simple"
 	compare := fs.BoolP("compare", "C", false, "compare content; skip if identical")
 	preserveTimestamps := fs.BoolP("preserve-timestamps", "p", false, "apply source timestamps to destination")
 	strip := fs.BoolP("strip", "s", false, "strip symbol tables (no-op without native strip)")
@@ -101,12 +102,26 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 
-	hasBackup := *backup
+	backupMode := *backup
+	hasBackup := false
+	switch backupMode {
+	case "", "none", "off":
+		hasBackup = false
+	case "simple", "never":
+		hasBackup = true
+	case "numbered", "t", "existing", "nil":
+		return tool.NotSupported(rc, cmd, "--backup="+backupMode+" (only simple/never/none/off are supported; use --backup=simple)")
+	default:
+		return tool.UsageError(rc, cmd, "invalid --backup value '%s'", backupMode)
+	}
+	if fs.Changed("suffix") && !hasBackup {
+		return tool.NotSupported(rc, cmd, "-S/--suffix without -b/--backup (pass -b/--backup with -S)")
+	}
 	backupSuffix := *suffix
 	in.suffix = backupSuffix
 	if hasBackup {
 		in.backupFn = func(src, dst string) error {
-			return makeBackup(rc, dst, backupSuffix, "existing")
+			return makeBackup(rc, dst, backupSuffix, "simple")
 		}
 	}
 
@@ -435,6 +450,9 @@ func normalizeOptionalArgs(args []string) []string {
 	for i, a := range out {
 		if a == "--" {
 			break
+		}
+		if a == "--backup" {
+			out[i] = "--backup=simple"
 		}
 		if a == "--context" || (a == "-Z" && (i+1 >= len(out) || !strings.Contains(out[i+1], ":"))) {
 			out[i] = "--context="

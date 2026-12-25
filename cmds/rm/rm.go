@@ -67,12 +67,15 @@ func run(rc *tool.RunContext, args []string) int {
 	interactiveOnce := fs.BoolP("interactive-once", "I", false, "prompt once before removing recursively or more than three files")
 	preserveRoot := fs.Bool("preserve-root", true, "do not remove '/'")
 	noPreserveRoot := fs.Bool("no-preserve-root", false, "do not treat '/' specially")
-	fs.BoolP("one-file-system", "o", false, "accepted for compatibility; filesystem boundary pruning is a no-op")
+	oneFS := fs.BoolP("one-file-system", "o", false, "do not cross filesystem boundaries (not supported)")
 	fs.BoolP("progress", "g", false, "accepted for compatibility; progress output is a no-op")
 	verbose := fs.BoolP("verbose", "v", false, "explain what is being done")
 	operands, code := tool.ParseRequireOrder(rc, cmd, fs, args)
 	if code >= 0 {
 		return code
+	}
+	if *oneFS {
+		return tool.NotSupported(rc, cmd, "--one-file-system (filesystem boundary pruning is not supported; remove directories on each filesystem separately)")
 	}
 	forceMode, interactiveMode := *force, *interactive
 	switch lastPromptOption {

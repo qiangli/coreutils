@@ -95,7 +95,7 @@ func run(rc *tool.RunContext, args []string) int {
 	fs.BoolP("dereference", "L", false, "always follow symbolic links in SOURCE")
 	fs.BoolP("dereference-command-line", "H", false, "follow command-line symbolic links")
 	fs.BoolP("no-dereference", "P", false, "never follow symbolic links in SOURCE")
-	fs.BoolP("no-dereference-preserve-links", "d", false, "same as --no-dereference --preserve=links")
+	noDerefPreserveLinks := fs.BoolP("no-dereference-preserve-links", "d", false, "same as --no-dereference --preserve=links")
 	attrsOnly := fs.Bool("attributes-only", false, "copy only attributes, not file data")
 	debug := fs.Bool("debug", false, "explain copy decisions on stderr")
 	oneFS := fs.BoolP("one-file-system", "x", false, "stay on this file system during recursive copies")
@@ -135,12 +135,35 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 	}
 
+	backupMode := *backup
+	hasBackup := false
+	switch backupMode {
+	case "", "none", "off":
+		hasBackup = false
+	case "simple", "never":
+		hasBackup = true
+	case "numbered", "t", "existing", "nil":
+		return tool.NotSupported(rc, cmd, "--backup="+backupMode+" (only simple/never/none/off are supported; use --backup=simple)")
+	default:
+		return tool.UsageError(rc, cmd, "invalid --backup value '%s'", backupMode)
+	}
+	if fs.Changed("suffix") && !hasBackup {
+		return tool.NotSupported(rc, cmd, "-S/--suffix without -b/--backup (pass -b/--backup with -S)")
+	}
 	preserve, preserveErr := parsePreserve(*preserveList)
 	if preserveErr != "" {
 		return tool.UsageError(rc, cmd, "%s", preserveErr)
 	}
-	if *preserveShort || *archive {
+	if *preserveShort {
+		preserve.mode = true
+		preserve.ownership = true
+		preserve.timestamps = true
+	}
+	if *archive {
 		preserve = allPreserve()
+	}
+	if *noDerefPreserveLinks {
+		preserve.links = true
 	}
 	if noPreserve, preserveErr := parsePreserve(*noPreserveList); preserveErr != "" {
 		return tool.UsageError(rc, cmd, "%s", preserveErr)
@@ -156,7 +179,7 @@ func run(rc *tool.RunContext, args []string) int {
 		force:        *force,
 		noClobber:    *noClobber,
 		update:       *update,
-		backup:       *backup != "",
+		backup:       hasBackup,
 		suffix:       *suffix,
 		link:         *link,
 		symlink:      *symlink,
@@ -214,6 +237,18 @@ func run(rc *tool.RunContext, args []string) int {
 	if len(srcs) > 1 && !todir {
 		fmt.Fprintf(rc.Err, "cp: target '%s' is not a directory\n", dest)
 		return 1
+	}
+	if c.symlink && c.recursive {
+		for _, src := range srcs {
+			if !filepath.IsAbs(src) && !strings.HasPrefix(src, "/") {
+				return tool.NotSupported(rc, cmd, fmt.Sprintf("-s -R with relative source '%s' (use an absolute source path instead)", src))
+			}
+		}
+	}
+	if c.preserve.links {
+		if dup, found := c.findHardLink(srcs); found {
+			return tool.NotSupported(rc, cmd, fmt.Sprintf("preserving hard links for '%s' (source has multiple names for one file; use --no-preserve=links to copy separately)", dup))
+		}
 	}
 	for _, src := range srcs {
 		dst := dest
@@ -1015,9 +1050,12 @@ type preserveSet struct {
 	mode       bool
 	ownership  bool
 	timestamps bool
+	links      bool
 }
 
-func allPreserve() preserveSet { return preserveSet{mode: true, ownership: true, timestamps: true} }
+func allPreserve() preserveSet {
+	return preserveSet{mode: true, ownership: true, timestamps: true, links: true}
+}
 
 func (p preserveSet) any() bool { return p.mode || p.ownership || p.timestamps }
 
@@ -1031,6 +1069,9 @@ func (p *preserveSet) remove(other preserveSet) {
 	if other.timestamps {
 		p.timestamps = false
 	}
+	if other.links {
+		p.links = false
+	}
 }
 
 func parsePreserve(s string) (preserveSet, string) {
@@ -1040,7 +1081,9 @@ func parsePreserve(s string) (preserveSet, string) {
 	}
 	for _, part := range strings.Split(s, ",") {
 		switch strings.TrimSpace(part) {
-		case "", "links", "context", "xattr":
+		case "", "context", "xattr":
+		case "links":
+			p.links = true
 		case "all":
 			p = allPreserve()
 		case "mode":
@@ -1054,6 +1097,64 @@ func parsePreserve(s string) (preserveSet, string) {
 		}
 	}
 	return p, ""
+}
+
+// findHardLink reports whether the source tree contains two distinct names
+// referring to the same non-directory file. It never mutates the filesystem.
+func (c *copier) findHardLink(srcs []string) (string, bool) {
+	var seen []os.FileInfo
+	var stack []os.FileInfo
+	var walk func(src string, top bool) (string, bool)
+	walk = func(src string, top bool) (string, bool) {
+		if src == "" {
+			return "", false
+		}
+		stat := os.Lstat
+		if top && c.derefMode != dereferenceNone {
+			stat = os.Stat
+		} else if !top && c.derefMode == dereferenceAll {
+			stat = os.Stat
+		}
+		fi, err := stat(c.path(src))
+		if err != nil {
+			return "", false
+		}
+		if fi.IsDir() {
+			if !c.recursive {
+				return "", false
+			}
+			for _, anc := range stack {
+				if os.SameFile(anc, fi) {
+					return "", false
+				}
+			}
+			stack = append(stack, fi)
+			defer func() { stack = stack[:len(stack)-1] }()
+			entries, err := os.ReadDir(c.path(src))
+			if err != nil {
+				return "", false
+			}
+			for _, e := range entries {
+				if dup, found := walk(tool.OperandJoin(src, e.Name()), false); found {
+					return dup, true
+				}
+			}
+			return "", false
+		}
+		for _, prev := range seen {
+			if os.SameFile(prev, fi) {
+				return src, true
+			}
+		}
+		seen = append(seen, fi)
+		return "", false
+	}
+	for _, src := range srcs {
+		if dup, found := walk(src, true); found {
+			return dup, true
+		}
+	}
+	return "", false
 }
 
 func validChoice(flag, got string, allowed ...string) string {

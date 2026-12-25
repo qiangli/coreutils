@@ -88,6 +88,9 @@ func run(rc *tool.RunContext, args []string) int {
 			backupMode = ""
 		}
 	}
+	if fs.Changed("suffix") && !backupRequested {
+		return tool.NotSupported(rc, cmd, "-S/--suffix without -b/--backup (pass -b/--backup with -S)")
+	}
 	if !fs.Changed("suffix") {
 		if envSuffix := rc.Getenv("SIMPLE_BACKUP_SUFFIX"); envSuffix != "" {
 			*suffix = envSuffix

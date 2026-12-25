@@ -174,10 +174,14 @@ func runWithDeps(rc *tool.RunContext, args []string, deps moverDeps) int {
 		}
 	}
 
+	hasBackup := backupMode != "" && backupMode != "none" && backupMode != "off"
+	if fs.Changed("suffix") && !hasBackup {
+		return tool.NotSupported(rc, cmd, "-S/--suffix without -b/--backup (pass -b/--backup with -S)")
+	}
 	m := &mover{
 		rc: rc, noClobber: overwrite == overwriteNoClobber, update: *update,
 		interactive: overwrite == overwriteInteractive, force: overwrite == overwriteForce,
-		backup: backupMode != "" && backupMode != "nil", backupMode: backupMode, suffix: *suffix,
+		backup: hasBackup, backupMode: backupMode, suffix: *suffix,
 		debug: *debug, verbose: *verbose,
 		in:    inputReader(rc.In),
 		rawIn: rc.In,
@@ -415,10 +419,10 @@ func inputReader(r io.Reader) *bufio.Reader {
 func (m *mover) backupDest(src, dst string) bool {
 	dp := m.rc.Path(dst)
 	mode := m.backupMode
-	if mode == "none" || mode == "off" || mode == "nil" {
+	if mode == "none" || mode == "off" {
 		return true
 	}
-	if mode == "" {
+	if mode == "" || mode == "nil" {
 		mode = "existing"
 	}
 	if mode == "existing" {
