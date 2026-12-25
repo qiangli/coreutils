@@ -37,6 +37,7 @@ func init() { cmd.Run = run; tool.Register(cmd) }
 var fileAtime = atime
 
 type copier struct {
+	linkChecks   int // file pairs compared by findHardLink
 	rc           *tool.RunContext
 	paths        *pathResolver
 	recursive    bool
@@ -1102,7 +1103,13 @@ func parsePreserve(s string) (preserveSet, string) {
 // findHardLink reports whether the source tree contains two distinct names
 // referring to the same non-directory file. It never mutates the filesystem.
 func (c *copier) findHardLink(srcs []string) (string, bool) {
-	var seen []os.FileInfo
+	// Two names of one file share its size and time, so only those are
+	// compared; comparing every pair would take hours on a large tree.
+	type look struct {
+		size int64
+		time int64
+	}
+	seen := map[look][]os.FileInfo{}
 	var stack []os.FileInfo
 	var walk func(src string, top bool) (string, bool)
 	walk = func(src string, top bool) (string, bool) {
@@ -1141,12 +1148,14 @@ func (c *copier) findHardLink(srcs []string) (string, bool) {
 			}
 			return "", false
 		}
-		for _, prev := range seen {
+		key := look{fi.Size(), fi.ModTime().UnixNano()}
+		for _, prev := range seen[key] {
+			c.linkChecks++
 			if os.SameFile(prev, fi) {
 				return src, true
 			}
 		}
-		seen = append(seen, fi)
+		seen[key] = append(seen[key], fi)
 		return "", false
 	}
 	for _, src := range srcs {

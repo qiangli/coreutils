@@ -180,7 +180,7 @@ func TestRmInteractivePrompt(t *testing.T) {
 func TestRmCompatibilityNoOps(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "a"), "x")
-	_, errb, code := runTool(t, dir, "-go", "a")
+	_, errb, code := runTool(t, dir, "-g", "a")
 	if code != 0 || errb != "" {
 		t.Fatalf("compat flags: code=%d err=%q", code, errb)
 	}

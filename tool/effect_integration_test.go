@@ -153,7 +153,9 @@ func TestEffectFalseAndAlias(t *testing.T) {
 	}
 }
 
-// Golden hashes were captured from 8c2706f2 with VSC_PROFILE=cert.
+// Golden hashes were captured from 8c2706f2 with VSC_PROFILE=cert. rm and
+// install were captured again when rm stopped calling --one-file-system a
+// no-op and install --backup began to take its CONTROL.
 func TestEffectCertHelpGolden(t *testing.T) {
 	data, err := os.ReadFile("testdata/effect_cert_help_sha256.json")
 	if err != nil {

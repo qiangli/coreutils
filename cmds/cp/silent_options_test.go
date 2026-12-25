@@ -1,9 +1,14 @@
 package cpcmd
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/qiangli/coreutils/tool"
 )
 
 func TestBackupUnsupportedControlsRefused(t *testing.T) {
@@ -107,5 +112,31 @@ func TestSymlinkRecursiveRelativeRefused(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(dir, "dst")); err == nil {
 		t.Fatal("dst created despite refused cp -s -R with relative source")
+	}
+}
+
+// cp -a looks for hard links before it copies. The look must stay cheap: a
+// folder of many files may not be compared file against file.
+func TestPreserveLinksLookStaysCheap(t *testing.T) {
+	dir := t.TempDir()
+	const files = 20000
+	if err := os.Mkdir(filepath.Join(dir, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := range files {
+		name := filepath.Join(dir, "src", fmt.Sprintf("f%d", i))
+		if err := os.WriteFile(name, []byte(strings.Repeat("x", i%977)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rc := &tool.RunContext{Dir: dir}
+	c := &copier{rc: rc, paths: newPathResolver(rc), recursive: true}
+	start := time.Now()
+	if dup, found := c.findHardLink([]string{"src"}); found {
+		t.Fatalf("found a hard link %q where there is none", dup)
+	}
+	t.Logf("%d files in %s", files, time.Since(start))
+	if c.linkChecks > files {
+		t.Fatalf("%d comparisons for %d files", c.linkChecks, files)
 	}
 }
