@@ -27,12 +27,27 @@ func SourceReaches(src, dst string) bool {
 	if err != nil {
 		return true // the same file; the entry is unknown, so keep it
 	}
-	rp, err1 := os.Stat(filepath.Dir(resolved))
-	dp, err2 := os.Stat(filepath.Dir(dst))
-	if err1 != nil || err2 != nil {
-		return true
-	}
-	return os.SameFile(rp, dp) && sameName(resolved, dst)
+	return sameParent(resolved, dst) && sameName(resolved, dst)
+}
+
+// BackupReplacesSource reports whether backup, the name an old destination is
+// about to be renamed to, is src itself or the entry src's links lead to.
+// Making the backup would then destroy the source before it is used.
+func BackupReplacesSource(src, backup string) bool {
+	return sameEntry(src, backup) || SourceReaches(src, backup)
+}
+
+func sameEntry(a, b string) bool {
+	ai, err1 := os.Lstat(a)
+	bi, err2 := os.Lstat(b)
+	return err1 == nil && err2 == nil && os.SameFile(ai, bi) && sameParent(a, b) && sameName(a, b)
+}
+
+// sameParent treats an unreadable parent as the same one, which keeps the file.
+func sameParent(a, b string) bool {
+	ap, err1 := os.Stat(filepath.Dir(a))
+	bp, err2 := os.Stat(filepath.Dir(b))
+	return err1 != nil || err2 != nil || os.SameFile(ap, bp)
 }
 
 // Created records the destinations one invocation has made. The zero value is

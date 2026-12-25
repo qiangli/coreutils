@@ -521,7 +521,7 @@ func (c *copier) copyFile(src, dst string, fi os.FileInfo) {
 			// skip, not an error, so the exit status is unaffected.
 			return
 		}
-		if c.backup && !c.backupDest(dst) {
+		if c.backup && !c.backupDest(src, dst) {
 			return
 		}
 		if c.removeDest {
@@ -680,7 +680,7 @@ func (c *copier) copySymlink(src, dst string, fi os.FileInfo) {
 		if c.interactive && !c.confirm(dst) {
 			return // declined -i: successful skip, status unaffected
 		}
-		if c.backup && !c.backupDest(dst) {
+		if c.backup && !c.backupDest(src, dst) {
 			return
 		}
 		if err := os.Remove(dp); err != nil {
@@ -804,9 +804,13 @@ func inputReader(r io.Reader) *bufio.Reader {
 	return bufio.NewReader(r)
 }
 
-func (c *copier) backupDest(dst string) bool {
+func (c *copier) backupDest(src, dst string) bool {
 	dp := c.path(dst)
 	bp := dp + c.suffix
+	if destguard.BackupReplacesSource(c.path(src), bp) {
+		c.errf("backing up '%s' might destroy source; '%s' not copied", dst, src)
+		return false
+	}
 	_ = os.Remove(bp)
 	if err := os.Rename(dp, bp); err != nil {
 		c.errf("cannot backup '%s': %s", dst, reason(err))

@@ -38,6 +38,7 @@ type installer struct {
 	uid, gid int
 	failed   bool
 	backupFn func(src, dst string) error // backup handler
+	suffix   string                      // backup suffix
 	made     destguard.Created           // files this invocation has made
 }
 
@@ -102,6 +103,7 @@ func run(rc *tool.RunContext, args []string) int {
 
 	hasBackup := *backup
 	backupSuffix := *suffix
+	in.suffix = backupSuffix
 	if hasBackup {
 		in.backupFn = func(src, dst string) error {
 			return makeBackup(rc, dst, backupSuffix, "existing")
@@ -359,6 +361,10 @@ func (in *installer) copyFile(src, dst string, parents, preserveTs, compare bool
 			return
 		}
 		if in.backupFn != nil {
+			if destguard.BackupReplacesSource(in.rc.Path(src), in.rc.Path(dst+in.suffix)) {
+				in.errf("backing up '%s' might destroy source; '%s' not copied", dst, src)
+				return
+			}
 			if err := in.backupFn(src, dst); err != nil {
 				in.errf("cannot backup '%s': %s", dst, reason(err))
 				return

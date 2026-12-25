@@ -44,7 +44,7 @@ func (c *copier) copySpecial(src, dst string, fi os.FileInfo) {
 		if c.interactive && !c.confirm(dst) {
 			return
 		}
-		if c.backup && !c.backupDest(dst) {
+		if c.backup && !c.backupDest(src, dst) {
 			return
 		}
 		if !c.backup {

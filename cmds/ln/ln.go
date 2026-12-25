@@ -170,7 +170,11 @@ func run(rc *tool.RunContext, args []string) int {
 		}
 		// check refuses a replacement that would lose a file. It runs after any
 		// prompt and before the destination is touched.
-		check := func() bool {
+		check := func(backupPath string) bool {
+			if backupPath != "" && destguard.BackupReplacesSource(srcPath, backupPath) {
+				fmt.Fprintf(rc.Err, "ln: backing up '%s' might destroy source; '%s' not linked\n", dest, target)
+				return false
+			}
 			if backupMode == "" && destguard.SourceReaches(srcPath, destPath) {
 				fmt.Fprintf(rc.Err, "ln: '%s' and '%s' are the same file\n", target, dest)
 				return false
@@ -225,7 +229,7 @@ func run(rc *tool.RunContext, args []string) int {
 	return exit
 }
 
-func prepareOptionalExistingDestination(rc *tool.RunContext, reader *bufio.Reader, dest, destPath, backupMode, suffix string, interactive bool, check func() bool) (ok, skipped bool) {
+func prepareOptionalExistingDestination(rc *tool.RunContext, reader *bufio.Reader, dest, destPath, backupMode, suffix string, interactive bool, check func(backupPath string) bool) (ok, skipped bool) {
 	if _, err := os.Lstat(destPath); err != nil {
 		if os.IsNotExist(err) {
 			return true, false
@@ -251,7 +255,7 @@ func prepareOptionalExistingDestination(rc *tool.RunContext, reader *bufio.Reade
 }
 
 // prepareExistingDestination makes way for the new link, unless check refuses.
-func prepareExistingDestination(rc *tool.RunContext, dest, destPath, backupMode, suffix string, mustExist bool, check func() bool) bool {
+func prepareExistingDestination(rc *tool.RunContext, dest, destPath, backupMode, suffix string, mustExist bool, check func(backupPath string) bool) bool {
 	if _, err := os.Lstat(destPath); err != nil {
 		if os.IsNotExist(err) && !mustExist {
 			return true
@@ -259,15 +263,19 @@ func prepareExistingDestination(rc *tool.RunContext, dest, destPath, backupMode,
 		fmt.Fprintf(rc.Err, "ln: cannot access '%s': %v\n", dest, reason(err))
 		return false
 	}
-	if !check() {
-		return false
-	}
+	backupPath := ""
 	if backupMode != "" {
-		backupPath, err := backupName(destPath, backupMode, suffix)
+		var err error
+		backupPath, err = backupName(destPath, backupMode, suffix)
 		if err != nil {
 			fmt.Fprintf(rc.Err, "ln: cannot backup '%s': %v\n", dest, reason(err))
 			return false
 		}
+	}
+	if !check(backupPath) {
+		return false
+	}
+	if backupPath != "" {
 		if err := os.Rename(destPath, backupPath); err != nil {
 			fmt.Fprintf(rc.Err, "ln: cannot backup '%s': %v\n", dest, reason(err))
 			return false

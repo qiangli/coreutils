@@ -146,3 +146,23 @@ func TestMvEXDEVKeepsFiles(t *testing.T) {
 		})
 	}
 }
+
+// TestMvBackupNeverReplacesSource covers todo 23a851449334: the backup name is the source.
+func TestMvBackupNeverReplacesSource(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "plain", setup: "a=A a~=B", args: "-b a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "force", setup: "a=A a~=B", args: "-f --backup=simple a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "suffix", setup: "a=A a.o=B", args: "-b -S .o a.o a", want: "a=A a.o=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "source is a symlink", setup: "a=A x=X a~->x", args: "-b a~ a", want: "a=A a~->x x=X", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "dangling symlink", setup: "a=A a~->no", args: "-b a~ a", want: "a=A a~->no", diag: "backing up 'a' might destroy source", code: 1},
+	})
+}
+
+// TestMvBackupStillReplaces guards backups that leave the source alone.
+func TestMvBackupStillReplaces(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "other backup", setup: "a=A b=B a~=C", args: "-b b a", want: "a=B a~=A", diag: "", code: 0},
+		{name: "numbered", setup: "a=A a~=B", args: "--backup=numbered a~ a", want: "a=B a.~1~=A", diag: "", code: 0},
+		{name: "hard link to backup", setup: "a=A a~=B h=@a~", args: "-b h a", want: "a=B a~=A", diag: "", code: 0},
+	})
+}

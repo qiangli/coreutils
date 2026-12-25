@@ -116,3 +116,21 @@ func TestLnStillReplaces(t *testing.T) {
 		{name: "hard-linked older destinations", setup: "p/a=P q/b=Q d/b=@p/a", args: "-f p/a q/b d", want: "d/a=P d/b=Q p/a=P q/b=Q", diag: "", code: 0},
 	})
 }
+
+// TestLnBackupNeverReplacesSource covers todo 23a851449334: the backup name is the source.
+func TestLnBackupNeverReplacesSource(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "plain", setup: "a=A a~=B", args: "-fb a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "symbolic", setup: "a=A a~=B", args: "-sfb a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "without force", setup: "a=A a~=B", args: "-b a~ a", want: "a=A a~=B", diag: "backing up 'a' might destroy source", code: 1},
+		{name: "suffix", setup: "a=A a.o=B", args: "-fb -S .o a.o a", want: "a=A a.o=B", diag: "backing up 'a' might destroy source", code: 1},
+	})
+}
+
+// TestLnBackupStillReplaces guards backups that leave the source alone.
+func TestLnBackupStillReplaces(t *testing.T) {
+	runLossCases(t, []lossCase{
+		{name: "other backup", setup: "a=A b=B a~=C", args: "-fb b a", want: "a=B a~=A b=B", diag: "", code: 0},
+		{name: "numbered", setup: "a=A a~=B", args: "-f --backup=numbered a~ a", want: "a=B a.~1~=A a~=B", diag: "", code: 0},
+	})
+}
