@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"strings"
 	"testing"
-
-	"github.com/qiangli/bash/interp"
 )
 
 func TestSuggestBuiltinAndRouting(t *testing.T) {
@@ -43,7 +41,7 @@ func TestOnAuditRateLimitedOncePerTool(t *testing.T) {
 	t.Setenv("BASHY_HINTS", "on")
 	var buf bytes.Buffer
 	n := New(&buf)
-	ev := interp.AuditEvent{Args: []string{"cd", "/tmp"}, IsBuiltin: true}
+	ev := AuditEvent{Args: []string{"cd", "/tmp"}, IsBuiltin: true}
 	n.OnAudit(ev)
 	n.OnAudit(ev) // second time must be suppressed
 	if got := strings.Count(buf.String(), "awd DIR"); got != 1 {
@@ -54,7 +52,7 @@ func TestOnAuditRateLimitedOncePerTool(t *testing.T) {
 func TestOnAuditSilentWhenDisabled(t *testing.T) {
 	t.Setenv("BASHY_HINTS", "off")
 	var buf bytes.Buffer
-	New(&buf).OnAudit(interp.AuditEvent{Args: []string{"cd", "/tmp"}, IsBuiltin: true})
+	New(&buf).OnAudit(AuditEvent{Args: []string{"cd", "/tmp"}, IsBuiltin: true})
 	if buf.Len() != 0 {
 		t.Fatalf("expected no output when disabled, got %q", buf.String())
 	}

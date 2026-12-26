@@ -22,10 +22,16 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/qiangli/bash/interp"
-
 	"github.com/qiangli/coreutils/pkg/weavecli"
 )
+
+// AuditEvent is the minimal command metadata needed by OnAudit. Keeping it
+// local avoids pulling github.com/qiangli/bash/interp into every coreutils
+// command (such as stat, atq, and atrm) that imports nudge.
+type AuditEvent struct {
+	Args      []string
+	IsBuiltin bool
+}
 
 // SchemaVersion is the agent-facing hint wire schema. It is the established
 // contract agents already parse; keep it stable.
@@ -232,10 +238,10 @@ func New(w io.Writer) *Nudger {
 	return &Nudger{w: w, seen: make(map[string]bool)}
 }
 
-// OnAudit is the interp.WithAuditHandler callback. It fires once per simple
-// command (post-expansion); it acts only on watched tools, once per tool per
-// process, and only when hints are Enabled.
-func (n *Nudger) OnAudit(ev interp.AuditEvent) {
+// OnAudit is the audit-hook callback. It fires once per simple command
+// (post-expansion); it acts only on watched tools, once per tool per process,
+// and only when hints are Enabled.
+func (n *Nudger) OnAudit(ev AuditEvent) {
 	if n == nil || n.w == nil || len(ev.Args) == 0 || !Enabled() {
 		return
 	}
