@@ -314,6 +314,8 @@ func (l *Lexer) scanRegex() (Position, Token, string) {
 	pos := l.pos
 	chars := make([]byte, 0, 32) // most won't require heap allocation
 	inBracket := false
+	bracketStart := 0
+	var bracketAtom byte // delimiter of a character class, equivalence class, or collating symbol
 	switch l.lastTok {
 	case DIV:
 		// Regex after '/' (the usual case)
@@ -325,8 +327,12 @@ func (l *Lexer) scanRegex() (Position, Token, string) {
 	default:
 		panic("ScanRegex should only be called after DIV or DIV_ASSIGN token")
 	}
-	for l.ch != '/' {
+	// An unescaped slash is literal while a bracket expression is open.
+	for l.ch != '/' || inBracket {
 		c := l.ch
+		if inBracket && (c == 0 || c == '\r' || c == '\n') {
+			return pos, ILLEGAL, "unmatched ["
+		}
 		if c == 0 {
 			return l.pos, ILLEGAL, "didn't find end slash in regex"
 		}
@@ -335,6 +341,9 @@ func (l *Lexer) scanRegex() (Position, Token, string) {
 		}
 		if c == '\\' {
 			l.next()
+			if inBracket && (l.ch == 0 || l.ch == '\r' || l.ch == '\n') {
+				return pos, ILLEGAL, "unmatched ["
+			}
 			switch l.ch {
 			case '"', '/':
 				c = l.ch
@@ -383,12 +392,39 @@ func (l *Lexer) scanRegex() (Position, Token, string) {
 			chars = appendRegexLiteralByte(chars, c, inBracket)
 			continue
 		}
-		chars = append(chars, c)
-		if c == '[' && !inBracket {
+		switch {
+		case c == '[' && !inBracket:
 			inBracket = true
-		} else if c == ']' && inBracket {
+			chars = append(chars, c)
+			l.next()
+			if l.ch == '^' {
+				chars = append(chars, l.ch)
+				l.next()
+			}
+			bracketStart = len(chars)
+			continue
+		case bracketAtom != 0:
+			if c == bracketAtom && l.offset < len(l.src) && l.src[l.offset] == ']' {
+				chars = append(chars, c, ']')
+				l.next()
+				l.next()
+				bracketAtom = 0
+				continue
+			}
+		case inBracket && c == '[' && l.offset < len(l.src):
+			switch l.src[l.offset] {
+			case ':', '=', '.':
+				bracketAtom = l.src[l.offset]
+				chars = append(chars, c, bracketAtom)
+				l.next()
+				l.next()
+				continue
+			}
+		case inBracket && c == ']' && len(chars) > bracketStart:
+			// A ']' at the start of the list is a literal member.
 			inBracket = false
 		}
+		chars = append(chars, c)
 		l.next()
 	}
 	l.next()

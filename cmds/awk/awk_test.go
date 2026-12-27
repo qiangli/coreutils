@@ -534,3 +534,34 @@ func TestAwkCommandsUseInvocationDirectoryAndEnvironment(t *testing.T) {
 		t.Fatalf("command context = (%q,%q,%d), want cwd and environment", out.String(), errb.String(), code)
 	}
 }
+
+func TestAwkSlashInRegexBracket(t *testing.T) {
+	for _, pattern := range []string{"/[^/]+/", "/[/]/", "/[]/]/", "/[[:alpha:]/]/", "/[^/]+\\//", "/[\\/]/"} {
+		t.Run(pattern, func(t *testing.T) {
+			out, errb, code := runTool(t, "abc/\n", pattern+` { print "matched" }`)
+			if out != "matched\n" || errb != "" || code != 0 {
+				t.Fatalf("awk regex = (%q, %q, %d), want (matched, empty, 0)", out, errb, code)
+			}
+		})
+	}
+}
+
+func TestAwkUnclosedRegexBracket(t *testing.T) {
+	out, errb, code := runTool(t, "", "BEGIN { print /[^/\n]/ }")
+	if out != "" || !strings.Contains(errb, "parse error at 1:15: unmatched [") || code == 0 {
+		t.Fatalf("awk unclosed regex bracket = (%q, %q, %d), want an unclosed bracket error", out, errb, code)
+	}
+}
+
+func TestAwkDivisionAfterArraySubscript(t *testing.T) {
+	program := `BEGIN {
+		a[1]=48; b[2]=4; c=3
+		print a[1] / b[2] / c, (12 / 2) / 3
+		a[1] /= b[2]
+		print a[1]
+	}`
+	out, errb, code := runTool(t, "", program)
+	if out != "4 2\n12\n" || errb != "" || code != 0 {
+		t.Fatalf("awk division = (%q, %q, %d), want (%q, empty, 0)", out, errb, code, "4 2\n12\n")
+	}
+}
